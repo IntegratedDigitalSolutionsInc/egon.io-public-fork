@@ -91,6 +91,32 @@ describe('authInterceptor', () => {
     expect(status).toBe(401);
   });
 
+  it('renews when our API fails with status 0 (Access redirected to its login page)', () => {
+    sessionRenewal.renew.and.returnValue(of(undefined));
+    let result: unknown;
+    http.get('/api/diagrams').subscribe((r) => (result = r));
+
+    httpTesting.expectOne('/api/diagrams').error(new ProgressEvent('error'));
+    expect(sessionRenewal.renew).toHaveBeenCalledTimes(1);
+    httpTesting.expectOne('/api/diagrams').flush([]);
+
+    expect(result).toEqual([]);
+  });
+
+  it('does not renew on status 0 from another site', () => {
+    let status: number | undefined;
+    http
+      .get('https://cdnjs.cloudflare.com/x.js')
+      .subscribe({ error: (e) => (status = e.status) });
+
+    httpTesting
+      .expectOne('https://cdnjs.cloudflare.com/x.js')
+      .error(new ProgressEvent('error'));
+
+    expect(status).toBe(0);
+    expect(sessionRenewal.renew).not.toHaveBeenCalled();
+  });
+
   it('does not renew on other errors', () => {
     let status: number | undefined;
     http.get('/api/diagrams').subscribe({ error: (e) => (status = e.status) });

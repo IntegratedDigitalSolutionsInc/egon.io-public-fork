@@ -1,0 +1,18 @@
+# Local settings for `npm run dev` / `npm run preview:local`.
+# Copy to .dev.vars (gitignored; never commit it, the repo is public).
+#
+# Who you are signed in as locally. Only used on localhost, and only when
+# no Access settings are present, so it can never apply to a deployment.
+LOCAL_DEV_USER_EMAIL=you@integrated-digital.com
+
+# Where diagrams are kept: "memory" (default; lost on restart, no GitHub
+# needed) or "github" (a TEST repo, never olympic-diagrams).
+STORE=memory
+
+# Only for STORE=github. Real values go here, in your local .dev.vars only.
+# The key must be PKCS#8 (openssl pkcs8 -topk8 -nocrypt), on one line with \n escapes.
+# GITHUB_APP_ID=
+# GITHUB_INSTALLATION_ID=
+# GITHUB_APP_PRIVATE_KEY=
+# DIAGRAMS_REPO=IntegratedDigitalSolutionsInc/olympic-diagrams-test
+# DIAGRAMS_BRANCH=main

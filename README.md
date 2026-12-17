@@ -12,8 +12,18 @@ A tool to visualize Domain Stories in your browser.
 1. Install the dependencies via `npm ci`
 2. Build and run Egon on a local development server via `npm run start`. Egon.io is accessible at http://localhost:4200.
 
+### Saving to the server (Cloudflare Functions)
+
+Diagrams are saved through the API in `api/`, which runs as Cloudflare Pages Functions (`functions/api/[[path]].ts`) and stores everything in a GitHub repo through a GitHub App. Locally it runs without Docker, GitHub or Cloudflare:
+
+1. Copy `.dev.vars.example` to `.dev.vars` (gitignored; never commit it, this repo is public) and set `LOCAL_DEV_USER_EMAIL`.
+2. `npm run dev` starts the Angular dev server (http://localhost:4200) and the Functions (`wrangler pages dev`, port 8788). Diagrams are kept in memory and are lost when it stops.
+3. `npm run preview:local` builds the app and serves it the way Cloudflare does, at http://localhost:8788.
+
+`npm run api:test` runs the API tests and `npm run api:typecheck` type-checks it. Secrets (the GitHub App key) live only in Cloudflare's encrypted settings or your local `.dev.vars`.
+
 Before committing any changes/creating pull requests, you should:
-- Run tests via `npm run test`
+- Run tests via `npm run test` and `npm run api:test`
 - Run formatter via `npm run format`
 - Check architecture rules via `npm run archlint`
 

@@ -1,0 +1,20 @@
+{
+  // Type-checking only, for the Pages Functions and the API code they use
+  // (../api). These run on Cloudflare's Workers runtime, not Node, so they
+  // use Cloudflare's types. The tests (../api/test) run on Node and are
+  // checked by ../api/test/tsconfig.json.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "types": ["@cloudflare/workers-types"],
+    "skipLibCheck": true
+  },
+  "include": [".", "../api"],
+  "exclude": ["../api/test"]
+}
