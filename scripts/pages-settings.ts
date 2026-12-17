@@ -13,19 +13,22 @@ import { ACCOUNT_ID, PROJECT } from './previews.ts';
 
 export type PagesEnv = 'production' | 'preview';
 
-// Production needs everything: Access (infra/pages.tf), the GitHub App
-// (infra/pages.tf) and the App's key (set by hand with wrangler, see
-// infra/README.md). Previews only get Access: they never write diagrams.
+// Both environments need everything: Access (infra/pages.tf), a GitHub App
+// (infra/pages.tf) and its key (set by hand with wrangler, see
+// infra/README.md). Previews have their own App and diagrams repo, so they
+// never reach the real diagrams.
+const API_SETTINGS = [
+  'ACCESS_AUD',
+  'ACCESS_TEAM_DOMAIN',
+  'GITHUB_APP_ID',
+  'GITHUB_INSTALLATION_ID',
+  'DIAGRAMS_REPO',
+  'GITHUB_APP_PRIVATE_KEY',
+] as const;
+
 export const REQUIRED: Record<PagesEnv, readonly string[]> = {
-  production: [
-    'ACCESS_AUD',
-    'ACCESS_TEAM_DOMAIN',
-    'GITHUB_APP_ID',
-    'GITHUB_INSTALLATION_ID',
-    'DIAGRAMS_REPO',
-    'GITHUB_APP_PRIVATE_KEY',
-  ],
-  preview: ['ACCESS_AUD', 'ACCESS_TEAM_DOMAIN'],
+  production: API_SETTINGS,
+  preview: API_SETTINGS,
 };
 
 interface EnvVar {

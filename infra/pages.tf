@@ -17,12 +17,14 @@ locals {
     }
   }
 
-  # Where diagrams are kept. Production only: see the preview config below.
+  # Where each environment keeps diagrams (main.tf).
   github_env_vars = {
-    GITHUB_APP_ID          = { type = "plain_text", value = local.github_app_id }
-    GITHUB_INSTALLATION_ID = { type = "plain_text", value = local.github_installation_id }
-    DIAGRAMS_REPO          = { type = "plain_text", value = local.diagrams_repo }
-    DIAGRAMS_BRANCH        = { type = "plain_text", value = local.diagrams_branch }
+    for env, s in local.diagram_stores : env => {
+      GITHUB_APP_ID          = { type = "plain_text", value = s.github_app_id }
+      GITHUB_INSTALLATION_ID = { type = "plain_text", value = s.github_installation_id }
+      DIAGRAMS_REPO          = { type = "plain_text", value = s.diagrams_repo }
+      DIAGRAMS_BRANCH        = { type = "plain_text", value = s.diagrams_branch }
+    }
   }
 }
 
@@ -36,34 +38,38 @@ resource "cloudflare_pages_project" "egon" {
       compatibility_date        = "2026-10-30" # the same as npm run dev
       build_image_major_version = 3
       fail_open                 = true
-      env_vars                  = merge(local.access_env_vars, local.github_env_vars)
-      # The App's private key, GITHUB_APP_PRIVATE_KEY, is a secret set by
-      # hand with wrangler (infra/README.md "The GitHub App's key"). It is
+      env_vars                  = merge(local.access_env_vars, local.github_env_vars.production)
+      # Each App's private key, GITHUB_APP_PRIVATE_KEY, is a secret set by
+      # hand with wrangler (infra/README.md "The GitHub Apps' keys"). It is
       # not in this code, the repo or the state: ignore_changes below keeps
       # OpenTofu from removing it because it isn't listed here.
     }
     # PR previews (preview.yml) are behind the same Access app, so they get
-    # the same Access settings. They get no GitHub settings, so they can
-    # never write to the real diagrams: their diagram API answers 500
-    # "not configured", and only the pages themselves can be reviewed.
+    # the same Access settings, and their own App and diagrams repo
+    # (main.tf), so saving and loading can be tried without touching the
+    # real diagrams.
     preview = {
       compatibility_date        = "2026-10-30"
       build_image_major_version = 3
       fail_open                 = true
-      env_vars                  = local.access_env_vars
+      env_vars                  = merge(local.access_env_vars, local.github_env_vars.preview)
     }
   }
 
   lifecycle {
     ignore_changes = [
       deployment_configs.production.env_vars["GITHUB_APP_PRIVATE_KEY"],
+      deployment_configs.preview.env_vars["GITHUB_APP_PRIVATE_KEY"],
     ]
 
-    # Until the App exists, applying would deploy an API that can't reach
+    # Until the Apps exist, applying would deploy an API that can't reach
     # GitHub. Stop at the plan instead.
     precondition {
-      condition     = local.github_app_id != "" && local.github_installation_id != ""
-      error_message = "Fill in github_app_id and github_installation_id in main.tf (from the GitHub App's settings) first."
+      condition = alltrue([
+        for s in values(local.diagram_stores) :
+        s.github_app_id != "" && s.github_installation_id != ""
+      ])
+      error_message = "Fill in both Apps' github_app_id and github_installation_id in main.tf (from each GitHub App's settings) first."
     }
   }
 }

@@ -2,14 +2,14 @@
 #
 # On a PR that touches it: format and validate checks, then a plan, posted
 # as a comment on the PR. The reviewer judges the change from that plan.
-# On merge to add-server-storage, the live branch (or by hand: Actions →
+# On merge to main, the live branch (or by hand: Actions →
 # Infra → Run workflow): apply.
 #
 # Credentials:
 # - AWS (the state, in ids-terraform-state under egon/): OIDC
-#   roles from polaris-iam. egon-ci-plan trusts this repo's
-#   pull_request runs and can only read state and take the lock;
-#   egon-ci-apply trusts only the prod environment.
+#   roles from infra/bootstrap/, like ids-website's. egon-ci-plan trusts
+#   this repo's pull_request runs and can only read state and take the
+#   lock; egon-ci-apply trusts only the prod environment.
 # - Cloudflare: CLOUDFLARE_INFRA_READ_TOKEN (repo secret, read only) to
 #   plan, CLOUDFLARE_INFRA_TOKEN (prod environment, edit) to apply.
 # - TOFU_STATE_PASSPHRASE (repo secret): decrypts the state.
@@ -22,15 +22,15 @@
 # A PR's plan runs the PR's code with the read-only credentials, so anyone
 # who can push a branch here can see them: only the team can, and fork PRs
 # get no secrets (the repo is public).
-# TODO(Jens): the egon-ci-* roles, the egon/* grant on the bucket and the
-# secrets above don't exist yet.
+# TODO(Jens): the egon-ci-* roles (infra/bootstrap/), the role ARN
+# variables and the secrets above don't exist yet.
 name: Infra
 
 on:
   pull_request:
     paths: ["infra/**", "mise.toml", ".github/workflows/infra.yml"]
   push:
-    branches: [add-server-storage]
+    branches: [main]
     paths: ["infra/**", "mise.toml", ".github/workflows/infra.yml"]
   workflow_dispatch:
 
@@ -144,7 +144,7 @@ jobs:
   apply:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    # Only add-server-storage may use prod, and egon-ci-apply trusts only
+    # Only main may use prod, and egon-ci-apply trusts only
     # this environment's OIDC subject.
     environment: prod
     env:

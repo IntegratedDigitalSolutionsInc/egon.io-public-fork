@@ -8,14 +8,12 @@
 # anything from the PR: it deploys the PR's built pages with the live
 # branch's API (functions/, api/).
 #
-# Previews get only the Access settings (infra/pages.tf), never the GitHub
-# App's, so they can't touch the real diagrams: their diagram API answers
-# 500 "not configured". They show the pages, not saving and loading.
+# Previews have their own GitHub App, installed only on their own diagrams
+# repo (infra/main.tf), so saving and loading can be tried there while the
+# real diagrams stay out of reach.
 #
-# GitHub runs workflow_run workflows only from the DEFAULT branch's copy,
-# and the job must be on a branch the prod environment allows. Both hold
-# once add-server-storage is the repo's default branch (today it is main,
-# the upstream mirror); see infra/README.md "Before the first apply".
+# GitHub runs workflow_run workflows only from the DEFAULT branch's copy
+# (main), and the job must be on a branch the prod environment allows (main).
 name: Preview
 
 on:
@@ -48,7 +46,7 @@ jobs:
       - name: Get the live branch's code (for the API)
         uses: actions/checkout@v6
         with:
-          ref: add-server-storage
+          ref: main
 
       - name: Install Node 24
         uses: actions/setup-node@v5
@@ -85,7 +83,8 @@ jobs:
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
       # A deployment keeps the Pages settings it was made with; without the
-      # Access settings (infra/pages.tf) every API call answers 500. Stop instead.
+      # Access and preview App settings (infra/pages.tf) and the preview App's
+      # key, every API call answers 500. Stop instead.
       - name: Check the Pages project has the API's settings
         run: node scripts/pages-settings.ts preview
         env:
@@ -108,7 +107,7 @@ jobs:
           body="$marker
           **Preview of this PR:** https://pr-$NUMBER.ids-egon.pages.dev (commit ${SHA:0:7})
 
-          Behind the same IDS sign-in as the site. Previews can't save or load diagrams: they have no access to the diagrams repo."
+          Behind the same IDS sign-in as the site. Diagrams saved here go to the preview repo (egon-diagrams-preview), never to the real diagrams."
           id=$(gh api "repos/${{ github.repository }}/issues/$NUMBER/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" > /dev/null

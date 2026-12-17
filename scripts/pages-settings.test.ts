@@ -24,19 +24,27 @@ const PRODUCTION = {
   DIAGRAMS_REPO: { type: 'plain_text', value: 'example-org/diagrams' },
   GITHUB_APP_PRIVATE_KEY: { type: 'secret_text', value: '' },
 };
+// Previews have their own App and repo, so they need the same settings.
+const PREVIEW = {
+  ...ACCESS,
+  GITHUB_APP_ID: { type: 'plain_text', value: '789' },
+  GITHUB_INSTALLATION_ID: { type: 'plain_text', value: '1011' },
+  DIAGRAMS_REPO: { type: 'plain_text', value: 'example-org/diagrams-preview' },
+  GITHUB_APP_PRIVATE_KEY: { type: 'secret_text', value: '' },
+};
 
 test('everything set: nothing missing', () => {
   const project: Project = {
     deployment_configs: {
       production: { env_vars: PRODUCTION },
-      preview: { env_vars: ACCESS },
+      preview: { env_vars: PREVIEW },
     },
   };
   assert.deepEqual(missingSettings(project, 'production'), []);
   assert.deepEqual(missingSettings(project, 'preview'), []);
 });
 
-test('production needs the GitHub settings and the key; previews do not', () => {
+test('both environments need the GitHub settings and the key', () => {
   const project: Project = {
     deployment_configs: {
       production: { env_vars: ACCESS },
@@ -49,7 +57,12 @@ test('production needs the GitHub settings and the key; previews do not', () => 
     'DIAGRAMS_REPO',
     'GITHUB_APP_PRIVATE_KEY',
   ]);
-  assert.deepEqual(missingSettings(project, 'preview'), []);
+  assert.deepEqual(missingSettings(project, 'preview'), [
+    'GITHUB_APP_ID',
+    'GITHUB_INSTALLATION_ID',
+    'DIAGRAMS_REPO',
+    'GITHUB_APP_PRIVATE_KEY',
+  ]);
 });
 
 // What infra/main.tf holds until the App exists.
@@ -79,7 +92,7 @@ test('absent env_vars or configs count as missing', () => {
     ).length,
     6,
   );
-  assert.equal(missingSettings({}, 'preview').length, 2);
+  assert.equal(missingSettings({}, 'preview').length, 6);
 });
 
 test('a secret (whose value Cloudflare never returns) counts as set', () => {
@@ -87,7 +100,7 @@ test('a secret (whose value Cloudflare never returns) counts as set', () => {
     deployment_configs: {
       preview: {
         env_vars: {
-          ...ACCESS,
+          ...PREVIEW,
           ACCESS_AUD: { type: 'secret_text', value: '' },
         },
       },

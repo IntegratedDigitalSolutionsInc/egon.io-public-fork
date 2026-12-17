@@ -9,7 +9,7 @@ name: Check
 on:
   pull_request:
   push:
-    branches: [add-server-storage] # the live branch; see infra/main.tf
+    branches: [main] # the live branch; see infra/main.tf
 
 # The jobs only need to read the code.
 permissions:

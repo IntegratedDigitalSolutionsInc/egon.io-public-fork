@@ -6,7 +6,7 @@ name: Deploy
 
 on:
   push:
-    branches: [add-server-storage] # the live branch; see infra/main.tf
+    branches: [main] # the live branch; see infra/main.tf
 
 permissions:
   contents: read
@@ -75,10 +75,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       # wrangler reads these two environment variables by name instead of
-      # needing `wrangler login`. --branch=add-server-storage marks it as the
+      # needing `wrangler login`. --branch=main marks it as the
       # production deploy. It uploads the pages and builds functions/.
       - name: Deploy to Cloudflare Pages
-        run: npm run deploy -- --branch=add-server-storage
+        run: npm run deploy -- --branch=main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

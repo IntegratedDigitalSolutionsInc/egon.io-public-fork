@@ -12,10 +12,9 @@ terraform {
     }
   }
 
-  # The same bucket as polaris-program and polaris-iam, under egon/.
+  # The same bucket as polaris-program and ids-website, under egon/.
   # Credentials come from the environment: an SSO profile locally, the
-  # egon-ci-* roles in CI. TODO(Jens): the roles and the grant on egon/*
-  # are set up in polaris-iam, which we can't see.
+  # egon-ci-* roles (bootstrap/) in CI.
   backend "s3" {
     bucket       = "ids-terraform-state"
     key          = "egon/terraform.tfstate"
