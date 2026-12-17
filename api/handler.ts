@@ -108,6 +108,7 @@ async function save(
   store: DiagramStore,
   author: Author,
 ): Promise<Response> {
+  if (!isJson(request)) return error(415, 'body must be sent as JSON');
   let body: unknown;
   try {
     body = await request.json();
@@ -235,6 +236,15 @@ async function setArchived(
     };
   }, author);
   return entry ? json(200, entry) : error(404, 'Diagram not found');
+}
+
+// Only JSON requests may write. A page on another site can send a form or
+// text/plain POST without a CORS preflight, with the visitor's Access
+// cookie if the browser sends it; a JSON request from another origin needs
+// a preflight, which this API never answers with CORS headers.
+function isJson(request: Request): boolean {
+  const type = request.headers.get('Content-Type') ?? '';
+  return type.split(';')[0].trim().toLowerCase() === 'application/json';
 }
 
 function parseIndex(text: string | null): DiagramEntry[] {

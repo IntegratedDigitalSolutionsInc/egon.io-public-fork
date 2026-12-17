@@ -165,6 +165,42 @@ describe('save input', () => {
     );
     assert.equal(res.status, 400);
   });
+
+  // A form on another site can POST text/plain without a CORS preflight,
+  // and its body can be valid JSON. Only the app's own requests (JSON, which
+  // needs a preflight from another origin) may write.
+  for (const contentType of [
+    'text/plain',
+    'application/x-www-form-urlencoded',
+    'multipart/form-data; boundary=x',
+    null,
+  ]) {
+    test(`rejects a save sent as ${contentType ?? 'no content type'}`, async () => {
+      const before = store.commits.length;
+      const headers = new Headers({ 'Cf-Access-Jwt-Assertion': token });
+      if (contentType) headers.set('Content-Type', contentType);
+      const res = await handleApi(
+        new Request('https://egon.example/api/diagrams', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ name: 'Forged', content: { a: 1 } }),
+        }),
+        deps,
+      );
+      assert.equal(res.status, 415);
+      assert.equal(store.commits.length, before);
+    });
+  }
+
+  test('accepts JSON with a charset', async () => {
+    const res = await call(
+      'POST',
+      '/api/diagrams',
+      { name: 'Charset', content: { a: 1 } },
+      { 'Content-Type': 'application/json; charset=utf-8' },
+    );
+    assert.equal(res.status, 201);
+  });
 });
 
 describe('routes', () => {
