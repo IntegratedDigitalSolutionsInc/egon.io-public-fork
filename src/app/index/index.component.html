@@ -19,6 +19,16 @@
     </a>
   </span>
   <span class="spacer"></span>
+  @if (!loading && missingPresentations.length > 0) {
+    <button
+      mat-button
+      (click)="rebuildPresentations()"
+      title="Build a presentation for each saved diagram that has none"
+    >
+      <span class="material-icons-outlined">slideshow</span>
+      Build missing presentations ({{ missingPresentations.length }})
+    </button>
+  }
   <button mat-raised-button color="primary" (click)="newDiagram()">
     <span class="material-icons-outlined">add</span>
     New Diagram

@@ -46,6 +46,11 @@ export class IndexComponent implements OnInit {
     return this.diagrams.filter((d) => d.archived);
   }
 
+  /** Diagrams saved without a presentation, archived ones included. */
+  get missingPresentations(): DiagramEntry[] {
+    return this.diagrams.filter((d) => !d.hasPresentation);
+  }
+
   ngOnInit(): void {
     this.loadDiagrams();
   }
@@ -78,6 +83,13 @@ export class IndexComponent implements OnInit {
       this.serverStorageService.getPresentationUrl(entry.id),
       '_blank',
     );
+  }
+
+  rebuildPresentations(): void {
+    this.currentDiagramService.clearCurrentDiagram();
+    this.router.navigate(['/editor'], {
+      state: { rebuildPresentations: this.missingPresentations },
+    });
   }
 
   newDiagram(): void {

@@ -224,6 +224,16 @@ export class ImportDomainStoryService implements IconSetChangedService {
     }
   }
 
+  /**
+   * Puts a saved .egn diagram on the canvas before returning (import() reads
+   * its file later), for code that must wait for it, such as rebuilding
+   * presentations.
+   */
+  importEgnText(text: string, title: string): void {
+    this.titleService.updateTitleAndDescription(title, null, false);
+    this.fileReaderFunction(text, false, true);
+  }
+
   private fileReaderFunction(
     text: string | ArrayBuffer | null,
     isSvgFile: boolean,
