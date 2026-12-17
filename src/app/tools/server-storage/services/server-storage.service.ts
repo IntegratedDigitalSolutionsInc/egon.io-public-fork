@@ -66,6 +66,13 @@ export class ServerStorageService {
     return `${this.apiUrl}/diagrams/${id}/presentation`;
   }
 
+  /** Replaces only the presentation; the diagram and its savedAt stay. */
+  savePresentation(id: string, html: string): Observable<void> {
+    return this.http.put<void>(`${this.apiUrl}/diagrams/${id}/presentation`, {
+      html,
+    });
+  }
+
   deleteDiagram(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/diagrams/${id}`);
   }

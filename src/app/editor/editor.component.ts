@@ -5,8 +5,10 @@ import {
   HostListener,
   inject,
   OnInit,
+  signal,
   ViewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { SettingsService } from 'src/app/workbench/services/settings/settings.service';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { TitleService } from '../tools/title/services/title.service';
@@ -31,6 +33,7 @@ import {
   SNACKBAR_DURATION_LONG,
   SNACKBAR_ERROR,
   SNACKBAR_INFO,
+  SNACKBAR_SUCCESS,
   YELLOW,
 } from '../domain/entities/constants';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -40,6 +43,10 @@ import { ServerStorageService } from '../tools/server-storage/services/server-st
 import { ImportDomainStoryService } from '../tools/import/services/import-domain-story.service';
 import { CurrentDiagramService } from '../tools/server-storage/services/current-diagram.service';
 import { DiagramEntry } from '../tools/server-storage/services/server-storage.service';
+import {
+  PresentationRebuildService,
+  RebuildResult,
+} from '../workbench/services/presentation-rebuild/presentation-rebuild.service';
 
 import { CommonModule } from '@angular/common';
 import { HeaderComponent } from '../workbench/presentation/header/header/header.component';
@@ -97,6 +104,14 @@ export class EditorComponent implements OnInit, AfterViewInit {
   private readonly serverStorageService = inject(ServerStorageService);
   private readonly importService = inject(ImportDomainStoryService);
   private readonly currentDiagramService = inject(CurrentDiagramService);
+  private readonly presentationRebuildService = inject(
+    PresentationRebuildService,
+  );
+  private readonly router = inject(Router);
+
+  /** Shown over the editor while missing presentations are built. */
+  readonly rebuildProgress = signal<string | null>(null);
+  private rebuildEntries: DiagramEntry[] | null = null;
 
   constructor() {
     this.showSettings$ = new BehaviorSubject(false);
@@ -179,9 +194,18 @@ export class EditorComponent implements OnInit, AfterViewInit {
     const state = history.state as {
       loadEntry?: DiagramEntry;
       newDiagram?: boolean;
+      rebuildPresentations?: DiagramEntry[];
     };
     this.isNewDiagram = state?.newDiagram ?? false;
-    if (this.isNewDiagram) {
+    this.rebuildEntries = state?.rebuildPresentations ?? null;
+    if (this.rebuildEntries) {
+      // Taken once: Back to this page, or a reload, must not start it again.
+      history.replaceState(
+        { ...history.state, rebuildPresentations: undefined },
+        '',
+      );
+      this.currentDiagramService.clearCurrentDiagram();
+    } else if (this.isNewDiagram) {
       this.titleService.reset();
       this.modelerService.reset();
     } else if (state?.loadEntry) {
@@ -217,10 +241,50 @@ export class EditorComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    if (!this.isNewDiagram) {
+    if (this.rebuildEntries) {
+      void this.rebuildPresentations(this.rebuildEntries);
+    } else if (!this.isNewDiagram) {
       this.autosaveService.loadLatestDraft();
     }
     this.cd.detectChanges();
+  }
+
+  // Runs here because a presentation is built from the diagram on the
+  // canvas; the canvas is left empty and the user goes back to the list.
+  private async rebuildPresentations(entries: DiagramEntry[]): Promise<void> {
+    const show = (done: number, total: number) =>
+      this.rebuildProgress.set(`Building presentations: ${done} of ${total}`);
+    show(0, entries.length);
+    let result: RebuildResult;
+    try {
+      result = await this.presentationRebuildService.rebuild(entries, show);
+    } catch {
+      this.rebuildProgress.set(null);
+      this.snackbar.open('Could not build the presentations', 'OK', {
+        panelClass: SNACKBAR_ERROR,
+      });
+      this.router.navigate(['/']);
+      return;
+    }
+    const { rebuilt, unreadable, failed } = result;
+    this.rebuildProgress.set(null);
+    const parts = [
+      `Built ${rebuilt} ${rebuilt === 1 ? 'presentation' : 'presentations'}.`,
+    ];
+    if (unreadable.length > 0)
+      parts.push(
+        `${unreadable.length} could not be opened as diagrams, so trying again won't help: ${unreadable.join(', ')}.`,
+      );
+    if (failed.length > 0)
+      parts.push(
+        `${failed.length} could not be loaded or saved; try again: ${failed.join(', ')}.`,
+      );
+    const ok = unreadable.length === 0 && failed.length === 0;
+    this.snackbar.open(parts.join(' '), 'OK', {
+      duration: ok ? SNACKBAR_DURATION_LONG : undefined,
+      panelClass: ok ? SNACKBAR_SUCCESS : SNACKBAR_ERROR,
+    });
+    this.router.navigate(['/']);
   }
 
   @HostListener('window:beforeunload', ['$event'])

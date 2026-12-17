@@ -1,5 +1,6 @@
 // The diagram API: the same 9 routes and response shapes as the old Fastify
-// server (server/src/server.ts), so the Angular app works unchanged. It knows
+// server (server/src/server.ts), so the Angular app works unchanged, plus
+// PUT .../presentation to rebuild a missing presentation. It knows
 // nothing about Cloudflare or GitHub: functions/api/[[path]].ts hands it the
 // store and the sign-in check (config.ts), and the tests hand it fakes.
 import { ConflictError, type Author, type DiagramStore } from './store.ts';
@@ -62,9 +63,10 @@ export async function handleApi(
       return notAllowed('GET, DELETE');
     }
     if (action === 'presentation') {
-      return method === 'GET'
-        ? await presentation(store, id)
-        : notAllowed('GET');
+      if (method === 'GET') return await presentation(store, id);
+      if (method === 'PUT')
+        return await rebuildPresentation(request, store, id, author);
+      return notAllowed('GET, PUT');
     }
     if (action === 'versions') {
       if (method !== 'GET') return notAllowed('GET');
@@ -168,6 +170,50 @@ async function presentation(
       'Cache-Control': 'private, no-store',
     },
   });
+}
+
+// Writes only the presentation: the diagram, its savedAt and its place in
+// the list stay as they are. For diagrams saved without one (the old server
+// never committed them), rebuilt in the browser from the saved diagram.
+// Only if there is still none: a save in the meantime brought a fresher one
+// than this rebuild, which was built from the copy loaded earlier.
+async function rebuildPresentation(
+  request: Request,
+  store: DiagramStore,
+  id: string,
+  author: Author,
+): Promise<Response> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return error(400, 'body must be JSON');
+  }
+  const html =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>).html
+      : undefined;
+  if (typeof html !== 'string' || html.length === 0)
+    return error(400, 'html must be non-empty text');
+
+  let found = true;
+  await store.commit(async (current) => {
+    if (!(await current.exists(`${id}.egn`))) {
+      found = false;
+      return null;
+    }
+    found = true;
+    if (await current.exists(`${id}.html`)) return null;
+    const entries = parseIndex(await current.read(INDEX));
+    const name = entries.find((e) => e.id === id)?.name ?? id;
+    return {
+      changes: [{ path: `${id}.html`, content: html }],
+      message: `Rebuild presentation for "${name}" - ${new Date().toISOString()}`,
+    };
+  }, author);
+  return found
+    ? new Response(null, { status: 204 })
+    : error(404, 'Diagram not found');
 }
 
 async function versions(store: DiagramStore, id: string): Promise<Response> {

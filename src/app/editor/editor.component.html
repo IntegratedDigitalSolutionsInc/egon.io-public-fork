@@ -1,4 +1,7 @@
 <div class="content" role="main">
+  @if (rebuildProgress(); as progress) {
+    <div class="rebuild-overlay" role="status">{{ progress }}</div>
+  }
   <input
     id="colorPicker"
     [style.background]="color"

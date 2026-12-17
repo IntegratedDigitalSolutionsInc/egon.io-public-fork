@@ -253,6 +253,68 @@ describe('presentations', () => {
       404,
     );
   });
+
+  test('can be rebuilt alone, without touching the diagram', async () => {
+    const id = await save({ name: 'Old deck', content: { a: 1 } });
+    const indexBefore = await store.readFile('index.json');
+    const before = store.commits.length;
+
+    const res = await call('PUT', `/api/diagrams/${id}/presentation`, {
+      html: '<html>rebuilt</html>',
+    });
+
+    assert.equal(res.status, 204);
+    assert.equal(store.commits.length, before + 1);
+    const last = store.commits.at(-1)!;
+    assert.deepEqual([...last.changed], [`${id}.html`]);
+    assert.match(
+      last.message,
+      /^Rebuild presentation for "Old deck" - \d{4}-\d{2}-\d{2}T/,
+    );
+    assert.equal(await store.readFile(`${id}.html`), '<html>rebuilt</html>');
+    assert.equal(await store.readFile('index.json'), indexBefore);
+  });
+
+  // Someone may save the diagram (with a fresh presentation) while the
+  // browser builds one from the copy it loaded earlier.
+  test('a rebuild never replaces an existing presentation', async () => {
+    const id = await save({
+      name: 'Fresh deck',
+      content: { a: 2 },
+      html: '<html>fresh</html>',
+    });
+    const before = store.commits.length;
+    const res = await call('PUT', `/api/diagrams/${id}/presentation`, {
+      html: '<html>stale</html>',
+    });
+    assert.equal(res.status, 204);
+    assert.equal(store.commits.length, before);
+    assert.equal(await store.readFile(`${id}.html`), '<html>fresh</html>');
+  });
+
+  test('rebuilding the presentation of a missing diagram is 404', async () => {
+    const before = store.commits.length;
+    const res = await call('PUT', `/api/diagrams/${VALID_ID}/presentation`, {
+      html: '<html>x</html>',
+    });
+    assert.equal(res.status, 404);
+    assert.equal(store.commits.length, before);
+  });
+
+  test('a rebuilt presentation must be text', async () => {
+    const id = await save({ name: 'Bad deck', content: { a: 1 } });
+    for (const body of [{}, { html: 5 }, { html: '' }, []]) {
+      const res = await call('PUT', `/api/diagrams/${id}/presentation`, body);
+      assert.equal(res.status, 400, JSON.stringify(body));
+    }
+  });
+
+  test('a presentation cannot be posted or deleted', async () => {
+    const id = await save({ name: 'Fixed deck', content: { a: 1 } });
+    const res = await call('POST', `/api/diagrams/${id}/presentation`, {});
+    assert.equal(res.status, 405);
+    assert.equal(res.headers.get('allow'), 'GET, PUT');
+  });
 });
 
 describe('commits', () => {

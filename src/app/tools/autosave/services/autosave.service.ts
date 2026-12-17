@@ -86,6 +86,20 @@ export class AutosaveService {
     this.addDraft(Math.max(this.maxDrafts, 1));
   }
 
+  private paused = false;
+
+  /**
+   * Stops timed drafts until resume(), e.g. while presentations are rebuilt
+   * and other people's diagrams pass through the canvas.
+   */
+  pause(): void {
+    this.paused = true;
+  }
+
+  resume(): void {
+    this.paused = false;
+  }
+
   private updateConfiguration(configuration: AutosaveConfiguration) {
     this.stopTimer();
     this.maxDrafts = configuration.maxDrafts;
@@ -104,6 +118,9 @@ export class AutosaveService {
 
   private startTimer(interval: number, maxDrafts: number): void {
     this.autosaveTimer = setInterval(() => {
+      if (this.paused) {
+        return;
+      }
       if (this.addDraft(maxDrafts)) {
         this.snackbar.open('Draft Saved', undefined, {
           panelClass: SNACKBAR_INFO,
