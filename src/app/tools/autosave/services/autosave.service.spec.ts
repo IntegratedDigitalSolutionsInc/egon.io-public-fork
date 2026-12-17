@@ -152,3 +152,48 @@ describe('AutosaveService', () => {
     };
   }
 });
+
+// While presentations are rebuilt, other people's diagrams pass through the
+// canvas; none of them may become one of the user's drafts.
+describe('AutosaveService pause', () => {
+  let service: AutosaveService;
+  let addDraft: jasmine.Spy;
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AutosaveConfigurationService,
+          useValue: {
+            configuration$: of({ activated: true, maxDrafts: 5, interval: 1 }),
+          },
+        },
+        MockProviders(
+          ModelerService,
+          StorageService,
+          IconSetImportExportService,
+          ExportService,
+          MatSnackBar,
+        ),
+      ],
+    });
+    service = TestBed.inject(AutosaveService);
+    addDraft = spyOn<any>(service, 'addDraft').and.returnValue(false);
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  it('saves no drafts while paused, and saves again after resume', () => {
+    jasmine.clock().tick(1000);
+    expect(addDraft).toHaveBeenCalledTimes(1);
+
+    service.pause();
+    jasmine.clock().tick(5000);
+    expect(addDraft).toHaveBeenCalledTimes(1);
+
+    service.resume();
+    jasmine.clock().tick(1000);
+    expect(addDraft).toHaveBeenCalledTimes(2);
+  });
+});

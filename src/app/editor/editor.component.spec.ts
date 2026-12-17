@@ -103,4 +103,26 @@ describe('EditorComponent', () => {
     );
     expect(router.navigate).toHaveBeenCalledWith(['/']);
   });
+
+  it('goes back to the list if the rebuild fails outright', async () => {
+    rebuildService.rebuild.and.rejectWith(new Error('broken'));
+    history.replaceState({ rebuildPresentations: [{ id: 'a' }] }, '');
+    const fixture = TestBed.createComponent(EditorComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(router.navigate).toHaveBeenCalledWith(['/']);
+    expect(fixture.componentInstance.rebuildProgress()).toBeNull();
+  });
+
+  // Back to /editor, or a reload, must not start the rebuild again.
+  it('clears the rebuild request from the history entry', () => {
+    history.replaceState(
+      { navigationId: 3, rebuildPresentations: [{ id: 'a' }] },
+      '',
+    );
+    const fixture = TestBed.createComponent(EditorComponent);
+    fixture.detectChanges();
+    expect(history.state.rebuildPresentations).toBeUndefined();
+    expect(history.state.navigationId).toBe(3);
+  });
 });

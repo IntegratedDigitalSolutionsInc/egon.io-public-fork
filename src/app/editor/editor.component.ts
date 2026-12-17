@@ -43,7 +43,10 @@ import { ServerStorageService } from '../tools/server-storage/services/server-st
 import { ImportDomainStoryService } from '../tools/import/services/import-domain-story.service';
 import { CurrentDiagramService } from '../tools/server-storage/services/current-diagram.service';
 import { DiagramEntry } from '../tools/server-storage/services/server-storage.service';
-import { PresentationRebuildService } from '../workbench/services/presentation-rebuild/presentation-rebuild.service';
+import {
+  PresentationRebuildService,
+  RebuildResult,
+} from '../workbench/services/presentation-rebuild/presentation-rebuild.service';
 
 import { CommonModule } from '@angular/common';
 import { HeaderComponent } from '../workbench/presentation/header/header/header.component';
@@ -196,6 +199,11 @@ export class EditorComponent implements OnInit, AfterViewInit {
     this.isNewDiagram = state?.newDiagram ?? false;
     this.rebuildEntries = state?.rebuildPresentations ?? null;
     if (this.rebuildEntries) {
+      // Taken once: Back to this page, or a reload, must not start it again.
+      history.replaceState(
+        { ...history.state, rebuildPresentations: undefined },
+        '',
+      );
       this.currentDiagramService.clearCurrentDiagram();
     } else if (this.isNewDiagram) {
       this.titleService.reset();
@@ -247,8 +255,18 @@ export class EditorComponent implements OnInit, AfterViewInit {
     const show = (done: number, total: number) =>
       this.rebuildProgress.set(`Building presentations: ${done} of ${total}`);
     show(0, entries.length);
-    const { rebuilt, unreadable, failed } =
-      await this.presentationRebuildService.rebuild(entries, show);
+    let result: RebuildResult;
+    try {
+      result = await this.presentationRebuildService.rebuild(entries, show);
+    } catch {
+      this.rebuildProgress.set(null);
+      this.snackbar.open('Could not build the presentations', 'OK', {
+        panelClass: SNACKBAR_ERROR,
+      });
+      this.router.navigate(['/']);
+      return;
+    }
+    const { rebuilt, unreadable, failed } = result;
     this.rebuildProgress.set(null);
     const parts = [
       `Built ${rebuilt} ${rebuilt === 1 ? 'presentation' : 'presentations'}.`,

@@ -275,6 +275,23 @@ describe('presentations', () => {
     assert.equal(await store.readFile('index.json'), indexBefore);
   });
 
+  // Someone may save the diagram (with a fresh presentation) while the
+  // browser builds one from the copy it loaded earlier.
+  test('a rebuild never replaces an existing presentation', async () => {
+    const id = await save({
+      name: 'Fresh deck',
+      content: { a: 2 },
+      html: '<html>fresh</html>',
+    });
+    const before = store.commits.length;
+    const res = await call('PUT', `/api/diagrams/${id}/presentation`, {
+      html: '<html>stale</html>',
+    });
+    assert.equal(res.status, 204);
+    assert.equal(store.commits.length, before);
+    assert.equal(await store.readFile(`${id}.html`), '<html>fresh</html>');
+  });
+
   test('rebuilding the presentation of a missing diagram is 404', async () => {
     const before = store.commits.length;
     const res = await call('PUT', `/api/diagrams/${VALID_ID}/presentation`, {

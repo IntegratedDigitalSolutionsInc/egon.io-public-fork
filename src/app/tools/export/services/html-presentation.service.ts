@@ -31,29 +31,26 @@ export class HtmlPresentationService {
   ----------------------------
   */
 
-  async generateHtmlString(modeler: any): Promise<string> {
+  /**
+   * With throwOnError, a failed SVG export rejects instead of showing an
+   * alert() for each slide and carrying on without it (used when rebuilding
+   * many presentations at once). Replay mode is always switched off again.
+   */
+  async generateHtmlString(
+    modeler: any,
+    options: { throwOnError?: boolean } = {},
+  ): Promise<string> {
     modeler.fitStoryToScreen(); // fixes problem with HTML export when story is not in the visible area of the canvas
     const svgData = [];
+    const failed = (err: unknown) => {
+      if (options.throwOnError) {
+        throw err;
+      }
+      alert('There was an error exporting the SVG.\n' + err);
+    };
     // export all sentences of domain story
     this.replayService.startReplay();
     try {
-      const result = await modeler.saveSVG({});
-      this.fixActivityMarkersForEachSentence(
-        result,
-        this.replayService.getCurrentSentenceNumber(),
-      );
-      svgData.push({
-        content: HtmlPresentationService.createSVGData(result.svg),
-        transition: 'slide',
-      });
-    } catch (err) {
-      alert('There was an error exporting the SVG.\n' + err);
-    }
-    while (
-      this.replayService.getCurrentSentenceNumber() <
-      this.replayService.getMaxSentenceNumber()
-    ) {
-      this.replayService.nextSentence();
       try {
         const result = await modeler.saveSVG({});
         this.fixActivityMarkersForEachSentence(
@@ -65,10 +62,30 @@ export class HtmlPresentationService {
           transition: 'slide',
         });
       } catch (err) {
-        alert('There was an error exporting the SVG.\n' + err);
+        failed(err);
       }
+      while (
+        this.replayService.getCurrentSentenceNumber() <
+        this.replayService.getMaxSentenceNumber()
+      ) {
+        this.replayService.nextSentence();
+        try {
+          const result = await modeler.saveSVG({});
+          this.fixActivityMarkersForEachSentence(
+            result,
+            this.replayService.getCurrentSentenceNumber(),
+          );
+          svgData.push({
+            content: HtmlPresentationService.createSVGData(result.svg),
+            transition: 'slide',
+          });
+        } catch (err) {
+          failed(err);
+        }
+      }
+    } finally {
+      this.replayService.stopReplay();
     }
-    this.replayService.stopReplay();
 
     const revealjsTemplate = document.getElementById('revealjs-template');
     const dots = doT.template(revealjsTemplate?.innerHTML);

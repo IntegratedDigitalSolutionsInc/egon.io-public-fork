@@ -230,8 +230,23 @@ export class ImportDomainStoryService implements IconSetChangedService {
    * presentations.
    */
   importEgnText(text: string, title: string): void {
+    // fileReaderFunction gives up quietly on these, leaving the previous
+    // diagram on the canvas; a caller waiting for this one must hear of it.
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('Not a saved diagram');
+    }
     this.titleService.updateTitleAndDescription(title, null, false);
     this.fileReaderFunction(text, false, true);
+  }
+
+  /**
+   * An empty canvas with this icon set, set up the way an import sets one up
+   * (the icon set editor included), e.g. to put the user's own icon set back.
+   */
+  showEmptyStory(iconSet: IconSet): void {
+    this.updateIconRegistries(iconSet);
+    this.modelerService.importStory([], iconSet);
   }
 
   private fileReaderFunction(

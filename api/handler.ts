@@ -175,6 +175,8 @@ async function presentation(
 // Writes only the presentation: the diagram, its savedAt and its place in
 // the list stay as they are. For diagrams saved without one (the old server
 // never committed them), rebuilt in the browser from the saved diagram.
+// Only if there is still none: a save in the meantime brought a fresher one
+// than this rebuild, which was built from the copy loaded earlier.
 async function rebuildPresentation(
   request: Request,
   store: DiagramStore,
@@ -201,6 +203,7 @@ async function rebuildPresentation(
       return null;
     }
     found = true;
+    if (await current.exists(`${id}.html`)) return null;
     const entries = parseIndex(await current.read(INDEX));
     const name = entries.find((e) => e.id === id)?.name ?? id;
     return {

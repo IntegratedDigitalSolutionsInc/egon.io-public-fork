@@ -130,4 +130,15 @@ describe('ImportDomainStoryService', () => {
       ).toHaveBeenCalledWith(expectedTitle, null, false);
     });
   });
+
+  // Rebuilding presentations counts on a throw for content that isn't a
+  // diagram; otherwise the previous diagram would stay on the canvas and its
+  // presentation would be saved under this one's id.
+  describe('importEgnText', () => {
+    for (const text of ['null', '5', '"text"', '{not json']) {
+      it(`throws for ${text}`, () => {
+        expect(() => service.importEgnText(text, 'x')).toThrow();
+      });
+    }
+  });
 });
