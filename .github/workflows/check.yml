@@ -61,13 +61,8 @@ jobs:
           retention-days: 7
 
   # The Angular tests (Karma, headless Chrome; the runner has Chrome).
-  # TODO: one test already fails on add-server-storage (AppComponent "should
-  # load latest draft"). Until it is fixed this job may fail without failing
-  # the check, so it doesn't hold up previews. Remove continue-on-error once
-  # it passes.
   frontend-tests:
     runs-on: ubuntu-24.04
-    continue-on-error: true
     steps:
       - name: Get the code
         uses: actions/checkout@v6
