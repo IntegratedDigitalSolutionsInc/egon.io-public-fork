@@ -176,7 +176,10 @@ export class EditorComponent implements OnInit, AfterViewInit {
     this.showDescription$ = this.titleService.showDescription$;
     this.showSettings$ = this.settingsService.showSettings$;
 
-    const state = history.state as { loadEntry?: DiagramEntry; newDiagram?: boolean };
+    const state = history.state as {
+      loadEntry?: DiagramEntry;
+      newDiagram?: boolean;
+    };
     this.isNewDiagram = state?.newDiagram ?? false;
     if (this.isNewDiagram) {
       this.titleService.reset();

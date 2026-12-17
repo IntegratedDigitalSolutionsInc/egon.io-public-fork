@@ -1,11 +1,21 @@
 <mat-toolbar>
   <span>
     <a href="https://egon.io" target="_blank">
-      <img src="favicon.ico" height="24" alt="Egon Logo" style="vertical-align: middle" />
+      <img
+        src="favicon.ico"
+        height="24"
+        alt="Egon Logo"
+        style="vertical-align: middle"
+      />
     </a>
     |
     <a href="https://integrated-digital.com/" target="_blank">
-      <img src="assets/logo/IDS_logo.png" height="24" alt="IDS Logo" style="vertical-align: middle" />
+      <img
+        src="assets/logo/IDS_logo.png"
+        height="24"
+        alt="IDS Logo"
+        style="vertical-align: middle"
+      />
     </a>
   </span>
   <span class="spacer"></span>
@@ -39,23 +49,37 @@
         } @else {
           <mat-nav-list>
             @for (diagram of activeDiagrams; track diagram.id) {
-              <mat-list-item (click)="openDiagram(diagram)" style="cursor: pointer">
+              <mat-list-item
+                (click)="openDiagram(diagram)"
+                style="cursor: pointer"
+              >
                 <span matListItemTitle>{{ diagram.name }}</span>
-                <span matListItemLine>{{ diagram.savedAt | date: 'yyyy-MM-dd HH:mm' }}</span>
+                <span matListItemLine>{{
+                  diagram.savedAt | date: "yyyy-MM-dd HH:mm"
+                }}</span>
                 <span matListItemMeta class="actions">
-                  <button mat-button (click)="openDiagram(diagram); $event.stopPropagation()">
+                  <button
+                    mat-button
+                    (click)="openDiagram(diagram); $event.stopPropagation()"
+                  >
                     <span class="material-icons-outlined">edit</span>
                     Open
                   </button>
                   <button
                     mat-button
                     [disabled]="!diagram.hasPresentation"
-                    (click)="viewPresentation(diagram); $event.stopPropagation()"
+                    (click)="
+                      viewPresentation(diagram); $event.stopPropagation()
+                    "
                   >
                     <span class="material-icons-outlined">slideshow</span>
                     View
                   </button>
-                  <button mat-button color="warn" (click)="archiveDiagram(diagram, $event)">
+                  <button
+                    mat-button
+                    color="warn"
+                    (click)="archiveDiagram(diagram, $event)"
+                  >
                     <span class="material-icons-outlined">archive</span>
                     Archive
                   </button>
@@ -76,13 +100,22 @@
             @for (diagram of archivedDiagrams; track diagram.id) {
               <mat-list-item style="cursor: default">
                 <span matListItemTitle>{{ diagram.name }}</span>
-                <span matListItemLine>{{ diagram.savedAt | date: 'yyyy-MM-dd HH:mm' }}</span>
+                <span matListItemLine>{{
+                  diagram.savedAt | date: "yyyy-MM-dd HH:mm"
+                }}</span>
                 <span matListItemMeta class="actions">
-                  <button mat-button (click)="unarchiveDiagram(diagram, $event)">
+                  <button
+                    mat-button
+                    (click)="unarchiveDiagram(diagram, $event)"
+                  >
                     <span class="material-icons-outlined">unarchive</span>
                     Unarchive
                   </button>
-                  <button mat-button color="warn" (click)="deleteDiagram(diagram, $event)">
+                  <button
+                    mat-button
+                    color="warn"
+                    (click)="deleteDiagram(diagram, $event)"
+                  >
                     <span class="material-icons-outlined">delete</span>
                     Delete
                   </button>

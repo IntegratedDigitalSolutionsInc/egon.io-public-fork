@@ -31,13 +31,16 @@ import { CurrentDiagramService } from '../../services/current-diagram.service';
 })
 export class ServerLoadDialogComponent implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<ServerLoadDialogComponent>);
-  private readonly onLoad: (payload: { content: unknown; name: string }) => void =
-    inject(MAT_DIALOG_DATA);
+  private readonly onLoad: (payload: {
+    content: unknown;
+    name: string;
+  }) => void = inject(MAT_DIALOG_DATA);
   private readonly serverStorageService = inject(ServerStorageService);
   private readonly currentDiagramService = inject(CurrentDiagramService);
 
   protected readonly diagramId = this.currentDiagramService.currentDiagramId;
-  protected readonly diagramName = this.currentDiagramService.currentDiagramName ?? 'diagram';
+  protected readonly diagramName =
+    this.currentDiagramService.currentDiagramName ?? 'diagram';
 
   protected versions: DiagramVersion[] = [];
   protected loading = true;

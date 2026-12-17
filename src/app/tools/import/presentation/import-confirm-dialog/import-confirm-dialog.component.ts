@@ -14,17 +14,23 @@ import {
   template: `
     <mat-dialog-content>
       <h2>Replace diagram</h2>
-      <p>Importing will replace the current diagram. Do you want to continue?</p>
+      <p>
+        Importing will replace the current diagram. Do you want to continue?
+      </p>
     </mat-dialog-content>
     <mat-dialog-actions>
       <button mat-flat-button (click)="close()">Cancel</button>
-      <button mat-flat-button color="primary" (click)="confirm()">Continue</button>
+      <button mat-flat-button color="primary" (click)="confirm()">
+        Continue
+      </button>
     </mat-dialog-actions>
   `,
 })
 export class ImportConfirmDialogComponent {
   readonly fn = inject<() => void>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<ImportConfirmDialogComponent>);
+  private readonly dialogRef = inject(
+    MatDialogRef<ImportConfirmDialogComponent>,
+  );
 
   confirm(): void {
     this.fn();

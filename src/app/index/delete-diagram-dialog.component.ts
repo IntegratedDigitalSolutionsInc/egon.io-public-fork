@@ -14,7 +14,10 @@ import {
   template: `
     <mat-dialog-content>
       <h2>Delete diagram</h2>
-      <p>Are you sure you want to delete <strong>{{ data.name }}</strong>? This cannot be undone.</p>
+      <p>
+        Are you sure you want to delete <strong>{{ data.name }}</strong
+        >? This cannot be undone.
+      </p>
     </mat-dialog-content>
     <mat-dialog-actions>
       <button mat-flat-button (click)="close()">Cancel</button>
@@ -24,7 +27,9 @@ import {
 })
 export class DeleteDiagramDialogComponent {
   readonly data = inject<{ name: string }>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<DeleteDiagramDialogComponent>);
+  private readonly dialogRef = inject(
+    MatDialogRef<DeleteDiagramDialogComponent>,
+  );
 
   confirm(): void {
     this.dialogRef.close(true);
