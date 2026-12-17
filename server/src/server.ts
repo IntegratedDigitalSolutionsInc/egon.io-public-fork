@@ -1,5 +1,4 @@
-import Fastify from 'fastify';
-import fastifyCors from '@fastify/cors';
+import Fastify, { FastifyInstance } from 'fastify';
 import * as fs from 'fs';
 import * as path from 'path';
 import { v4 as uuidv4 } from 'uuid';
@@ -8,7 +7,6 @@ import {OptionsValues} from 'simple-git/dist/src/lib/types';
 
 const DATA_DIR = process.env['DATA_DIR'] ?? path.join(process.cwd(), 'data');
 const PORT = parseInt(process.env['PORT'] ?? '3000', 10);
-const INDEX_FILE = path.join(DATA_DIR, 'index.json');
 const GIT_REMOTE_URL = process.env['GIT_REMOTE_URL'];
 const GIT_USER_NAME = process.env['GIT_USER_NAME'] ?? 'Egon.io';
 const GIT_USER_EMAIL = process.env['GIT_USER_EMAIL'] ?? 'egon@egon.io';
@@ -17,6 +15,46 @@ const SSH_KEY_PATH = process.env['SSH_KEY_PATH'];
 if (SSH_KEY_PATH) {
   process.env['GIT_SSH_COMMAND'] = `ssh -i ${SSH_KEY_PATH} -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes`;
 }
+
+// Every diagram id is a UUID (made by uuidv4() on first save). Checking it
+// stops ids like "../x" from reaching file paths in reads and deletes.
+const UUID_PATTERN =
+  '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+// A full or short git commit hash. Checking it stops values such as
+// "--output=file" from being read as options by `git show`.
+const HASH_PATTERN = '^[0-9a-f]{7,40}$';
+
+const idParams = {
+  type: 'object',
+  required: ['id'],
+  properties: { id: { type: 'string', pattern: UUID_PATTERN } },
+} as const;
+
+const versionParams = {
+  type: 'object',
+  required: ['id', 'hash'],
+  properties: {
+    id: { type: 'string', pattern: UUID_PATTERN },
+    hash: { type: 'string', pattern: HASH_PATTERN },
+  },
+} as const;
+
+const saveBody = {
+  type: 'object',
+  required: ['name', 'content'],
+  properties: {
+    name: { type: 'string', minLength: 1, maxLength: 500 },
+    content: {},
+    diagramId: { type: 'string', pattern: UUID_PATTERN },
+    html: { type: 'string' },
+  },
+} as const;
+
+// Saved presentations are user-supplied HTML served from the app's own
+// origin. "sandbox" gives the page a unique, opaque origin: its reveal.js
+// scripts still run, but it cannot read the app's cookies or storage or
+// call the API as the person viewing it.
+const PRESENTATION_CSP = 'sandbox allow-scripts allow-popups';
 
 interface DiagramEntry {
   id: string;
@@ -29,31 +67,36 @@ interface DiagramEntryWithMeta extends DiagramEntry {
   hasPresentation: boolean;
 }
 
-function ensureDataDir(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function ensureDataDir(dataDir: string): void {
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
   }
 }
 
-function readIndex(): DiagramEntry[] {
-  if (!fs.existsSync(INDEX_FILE)) {
+function readIndex(dataDir: string): DiagramEntry[] {
+  const indexFile = path.join(dataDir, 'index.json');
+  if (!fs.existsSync(indexFile)) {
     return [];
   }
   try {
-    return JSON.parse(fs.readFileSync(INDEX_FILE, 'utf-8'));
+    return JSON.parse(fs.readFileSync(indexFile, 'utf-8'));
   } catch {
     return [];
   }
 }
 
-function writeIndex(entries: DiagramEntry[]): void {
-  fs.writeFileSync(INDEX_FILE, JSON.stringify(entries, null, 2), 'utf-8');
+function writeIndex(dataDir: string, entries: DiagramEntry[]): void {
+  fs.writeFileSync(
+    path.join(dataDir, 'index.json'),
+    JSON.stringify(entries, null, 2),
+    'utf-8',
+  );
 }
 
-async function initGit(): Promise<SimpleGit> {
-  ensureDataDir();
-  const git = simpleGit(DATA_DIR);
-  const isRepo = fs.existsSync(path.join(DATA_DIR, '.git'));
+export async function initGit(dataDir: string): Promise<SimpleGit> {
+  ensureDataDir(dataDir);
+  const git = simpleGit(dataDir);
+  const isRepo = fs.existsSync(path.join(dataDir, '.git'));
   if (!isRepo) {
     await git.init();
   }
@@ -92,17 +135,17 @@ async function commitAndPush(
   }
 }
 
-async function main(): Promise<void> {
-  const server = Fastify({ logger: true, bodyLimit: 104857600 });
-  const git = await initGit();
-
-  await server.register(fastifyCors, {
-    origin: true,
-  });
+export async function buildServer(
+  git: SimpleGit,
+  dataDir: string,
+  options: { logger?: boolean } = {},
+): Promise<FastifyInstance> {
+  const DATA_DIR = dataDir;
+  const server = Fastify({ logger: options.logger ?? true, bodyLimit: 104857600 });
 
   server.get('/api/diagrams', async (_req, reply) => {
-    ensureDataDir();
-    const entries = readIndex();
+    ensureDataDir(DATA_DIR);
+    const entries = readIndex(DATA_DIR);
     const withMeta: DiagramEntryWithMeta[] = entries.map((e) => ({
       ...e,
       hasPresentation: fs.existsSync(path.join(DATA_DIR, `${e.id}.html`)),
@@ -112,14 +155,14 @@ async function main(): Promise<void> {
 
   server.post<{
     Body: { name: string; content: unknown; diagramId?: string; html?: string };
-  }>('/api/diagrams', async (req, reply) => {
-    ensureDataDir();
+  }>('/api/diagrams', { schema: { body: saveBody } }, async (req, reply) => {
+    ensureDataDir(DATA_DIR);
     const { name, content, diagramId, html } = req.body;
     if (!name || !content) {
       return reply.status(400).send({ error: 'name and content are required' });
     }
 
-    const entries = readIndex();
+    const entries = readIndex(DATA_DIR);
     let id: string;
 
     if (diagramId && entries.find((e) => e.id === diagramId)) {
@@ -135,7 +178,7 @@ async function main(): Promise<void> {
 
     const egnFile = path.join(DATA_DIR, `${id}.egn`);
     fs.writeFileSync(egnFile, JSON.stringify(content, null, 2), 'utf-8');
-    writeIndex(entries);
+    writeIndex(DATA_DIR, entries);
 
     if (html) {
       fs.writeFileSync(path.join(DATA_DIR, `${id}.html`), html, 'utf-8');
@@ -150,8 +193,9 @@ async function main(): Promise<void> {
 
   server.get<{ Params: { id: string } }>(
     '/api/diagrams/:id',
+    { schema: { params: idParams } },
     async (req, reply) => {
-      ensureDataDir();
+      ensureDataDir(DATA_DIR);
       const { id } = req.params;
       const filePath = path.join(DATA_DIR, `${id}.egn`);
 
@@ -168,8 +212,9 @@ async function main(): Promise<void> {
 
   server.get<{ Params: { id: string } }>(
     '/api/diagrams/:id/presentation',
+    { schema: { params: idParams } },
     async (req, reply) => {
-      ensureDataDir();
+      ensureDataDir(DATA_DIR);
       const { id } = req.params;
       const filePath = path.join(DATA_DIR, `${id}.html`);
 
@@ -178,12 +223,17 @@ async function main(): Promise<void> {
       }
 
       const html = fs.readFileSync(filePath, 'utf-8');
-      return reply.header('Content-Type', 'text/html').send(html);
+      return reply
+        .header('Content-Type', 'text/html')
+        .header('Content-Security-Policy', PRESENTATION_CSP)
+        .header('X-Content-Type-Options', 'nosniff')
+        .send(html);
     },
   );
 
   server.get<{ Params: { id: string } }>(
     '/api/diagrams/:id/versions',
+    { schema: { params: idParams } },
     async (req, reply) => {
       const { id } = req.params;
       const filename = `${id}.egn`;
@@ -204,6 +254,7 @@ async function main(): Promise<void> {
 
   server.get<{ Params: { id: string; hash: string } }>(
     '/api/diagrams/:id/versions/:hash',
+    { schema: { params: versionParams } },
     async (req, reply) => {
       const { id, hash } = req.params;
       const filename = `${id}.egn`;
@@ -221,8 +272,9 @@ async function main(): Promise<void> {
 
   server.delete<{ Params: { id: string } }>(
     '/api/diagrams/:id',
+    { schema: { params: idParams } },
     async (req, reply) => {
-      ensureDataDir();
+      ensureDataDir(DATA_DIR);
       const { id } = req.params;
       const egnPath = path.join(DATA_DIR, `${id}.egn`);
 
@@ -237,9 +289,9 @@ async function main(): Promise<void> {
         fs.unlinkSync(htmlPath);
       }
 
-      const allEntries = readIndex();
+      const allEntries = readIndex(DATA_DIR);
       const deletedName = allEntries.find((e) => e.id === id)?.name ?? id;
-      writeIndex(allEntries.filter((e) => e.id !== id));
+      writeIndex(DATA_DIR, allEntries.filter((e) => e.id !== id));
 
       const authorName = req.headers['oidc_claim_name'] as string | undefined;
       const authorEmail = req.headers['oidc_claim_email'] as string | undefined;
@@ -251,16 +303,17 @@ async function main(): Promise<void> {
 
   server.patch<{ Params: { id: string } }>(
     '/api/diagrams/:id/archive',
+    { schema: { params: idParams } },
     async (req, reply) => {
-      ensureDataDir();
+      ensureDataDir(DATA_DIR);
       const { id } = req.params;
-      const entries = readIndex();
+      const entries = readIndex(DATA_DIR);
       const entry = entries.find((e) => e.id === id);
       if (!entry) {
         return reply.status(404).send({ error: 'Diagram not found' });
       }
       entry.archived = true;
-      writeIndex(entries);
+      writeIndex(DATA_DIR, entries);
       const authorName = req.headers['oidc_claim_name'] as string | undefined;
       const authorEmail = req.headers['oidc_claim_email'] as string | undefined;
       await commitAndPush(git, ['index.json'], `Archive "${entry.name}" - ${new Date().toISOString()}`, authorName, authorEmail);
@@ -270,16 +323,17 @@ async function main(): Promise<void> {
 
   server.patch<{ Params: { id: string } }>(
     '/api/diagrams/:id/unarchive',
+    { schema: { params: idParams } },
     async (req, reply) => {
-      ensureDataDir();
+      ensureDataDir(DATA_DIR);
       const { id } = req.params;
-      const entries = readIndex();
+      const entries = readIndex(DATA_DIR);
       const entry = entries.find((e) => e.id === id);
       if (!entry) {
         return reply.status(404).send({ error: 'Diagram not found' });
       }
       entry.archived = false;
-      writeIndex(entries);
+      writeIndex(DATA_DIR, entries);
       const authorName = req.headers['oidc_claim_name'] as string | undefined;
       const authorEmail = req.headers['oidc_claim_email'] as string | undefined;
       await commitAndPush(git, ['index.json'], `Unarchive "${entry.name}" - ${new Date().toISOString()}`, authorName, authorEmail);
@@ -287,6 +341,12 @@ async function main(): Promise<void> {
     },
   );
 
+  return server;
+}
+
+async function main(): Promise<void> {
+  const git = await initGit(DATA_DIR);
+  const server = await buildServer(git, DATA_DIR);
   try {
     await server.listen({ port: PORT, host: '0.0.0.0' });
   } catch (err) {
@@ -295,4 +355,6 @@ async function main(): Promise<void> {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
