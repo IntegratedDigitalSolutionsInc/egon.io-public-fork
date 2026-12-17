@@ -13,6 +13,7 @@ import { ModelerService } from 'src/app/tools/modeler/services/modeler.service';
 import { ServerStorageService } from '../../../../tools/server-storage/services/server-storage.service';
 import { CurrentDiagramService } from '../../../../tools/server-storage/services/current-diagram.service';
 import { HtmlPresentationService } from '../../../../tools/export/services/html-presentation.service';
+import { AutosaveService } from '../../../../tools/autosave/services/autosave.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   SNACKBAR_DURATION,
@@ -50,6 +51,7 @@ export class HeaderComponent {
   private readonly serverStorageService = inject(ServerStorageService);
   private readonly currentDiagramService = inject(CurrentDiagramService);
   private readonly htmlPresentationService = inject(HtmlPresentationService);
+  private readonly autosaveService = inject(AutosaveService);
   private readonly router = inject(Router);
   private readonly snackbar = inject(MatSnackBar);
 
@@ -143,6 +145,8 @@ export class HeaderComponent {
   }
 
   onSaveToServer(): void {
+    // Keep a local copy first, so a failed save never loses work (PLRS-61).
+    this.autosaveService.saveDraftNow();
     const configAndDST = this.exportService.getConfigAndDSTForExport();
     const name = this.titleService.getTitle();
     const diagramId = this.currentDiagramService.currentDiagramId ?? undefined;

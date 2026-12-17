@@ -22,6 +22,7 @@ import { IconSetImportExportService } from '../../icon-set-config/services/icon-
 })
 export class AutosaveService {
   private autosaveTimer: any;
+  private maxDrafts = 1;
   readonly autosavedDraftsChanged$ = new Subject<void>();
 
   private readonly autosaveConfiguration = inject(AutosaveConfigurationService);
@@ -76,8 +77,18 @@ export class AutosaveService {
     this.loadDraft(drafts[0]);
   }
 
+  /**
+   * Stores the current diagram as the newest draft right away, even when the
+   * autosave timer is off. Called before a server save, so a failed save
+   * (e.g. an expired sign-in) can never lose the user's work.
+   */
+  saveDraftNow(): void {
+    this.addDraft(Math.max(this.maxDrafts, 1));
+  }
+
   private updateConfiguration(configuration: AutosaveConfiguration) {
     this.stopTimer();
+    this.maxDrafts = configuration.maxDrafts;
 
     if (configuration.activated) {
       this.startTimer(configuration.interval, configuration.maxDrafts);
@@ -93,25 +104,33 @@ export class AutosaveService {
 
   private startTimer(interval: number, maxDrafts: number): void {
     this.autosaveTimer = setInterval(() => {
-      const savedDrafts = this.getDrafts();
-      const newDraft = this.createDraft();
-      let isChanged = maxDrafts > 0;
-      if (savedDrafts.length > 0) {
-        isChanged = isChanged && !this.isSame(newDraft, savedDrafts[0]);
-      }
-      if (isChanged && !this.isDraftEmpty(newDraft)) {
-        savedDrafts.unshift(newDraft);
-        while (savedDrafts.length > maxDrafts) {
-          savedDrafts.pop();
-        }
-        this.writeDrafts(savedDrafts);
+      if (this.addDraft(maxDrafts)) {
         this.snackbar.open('Draft Saved', undefined, {
           panelClass: SNACKBAR_INFO,
           duration: SNACKBAR_DURATION,
         });
-        this.autosavedDraftsChanged$.next();
       }
     }, interval * 1000);
+  }
+
+  /** Returns true if a new draft was written. */
+  private addDraft(maxDrafts: number): boolean {
+    const savedDrafts = this.getDrafts();
+    const newDraft = this.createDraft();
+    let isChanged = maxDrafts > 0;
+    if (savedDrafts.length > 0) {
+      isChanged = isChanged && !this.isSame(newDraft, savedDrafts[0]);
+    }
+    if (!isChanged || this.isDraftEmpty(newDraft)) {
+      return false;
+    }
+    savedDrafts.unshift(newDraft);
+    while (savedDrafts.length > maxDrafts) {
+      savedDrafts.pop();
+    }
+    this.writeDrafts(savedDrafts);
+    this.autosavedDraftsChanged$.next();
+    return true;
   }
 
   private isDraftEmpty(draft: Draft) {
