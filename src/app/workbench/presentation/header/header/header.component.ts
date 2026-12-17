@@ -97,7 +97,9 @@ export class HeaderComponent {
   }
 
   onImport(): void {
-    this.importService.openImportConfirmDialog(() => this.importService.performImport());
+    this.importService.openImportConfirmDialog(() =>
+      this.importService.performImport(),
+    );
   }
 
   startReplay(): void {
@@ -144,34 +146,66 @@ export class HeaderComponent {
     return this.replayService.isReplayable();
   }
 
+  // One save at a time. Saves that overlap can land out of order, so an
+  // older copy is saved last, and two saves of a new diagram create it
+  // twice. A click during a save is remembered instead, and one more save,
+  // of the diagram as it is then, follows when the current one ends.
+  private saving = false;
+  private saveAgain = false;
+
   onSaveToServer(): void {
     // Keep a local copy first, so a failed save never loses work (PLRS-61).
     this.autosaveService.saveDraftNow();
+    if (this.saving) {
+      this.saveAgain = true;
+      return;
+    }
+    this.saving = true;
+
     const configAndDST = this.exportService.getConfigAndDSTForExport();
     const name = this.titleService.getTitle();
     const diagramId = this.currentDiagramService.currentDiagramId ?? undefined;
     const modeler = this.modelerService.getModeler();
 
-    this.htmlPresentationService.generateHtmlString(modeler).then((html) => {
-      this.serverStorageService
-        .saveDiagram(name, configAndDST, { diagramId, html })
-        .subscribe({
-          next: ({ id }) => {
-            this.currentDiagramService.setCurrentDiagram(id, name);
-            this.modelerService.setClean();
-            this.snackbar.open('Saved to server', undefined, {
-              duration: SNACKBAR_DURATION,
-              panelClass: SNACKBAR_SUCCESS,
-            });
-          },
-          error: () => {
-            this.snackbar.open('Could not save to server', undefined, {
-              duration: SNACKBAR_DURATION,
-              panelClass: SNACKBAR_ERROR,
-            });
-          },
+    this.htmlPresentationService
+      .generateHtmlString(modeler)
+      .then((html) => {
+        this.serverStorageService
+          .saveDiagram(name, configAndDST, { diagramId, html })
+          .subscribe({
+            next: ({ id }) => {
+              this.currentDiagramService.setCurrentDiagram(id, name);
+              this.modelerService.setClean();
+              this.snackbar.open('Saved to server', undefined, {
+                duration: SNACKBAR_DURATION,
+                panelClass: SNACKBAR_SUCCESS,
+              });
+              this.saveFinished();
+            },
+            error: () => {
+              this.snackbar.open('Could not save to server', undefined, {
+                duration: SNACKBAR_DURATION,
+                panelClass: SNACKBAR_ERROR,
+              });
+              this.saveFinished();
+            },
+          });
+      })
+      .catch(() => {
+        this.snackbar.open('Could not save to server', undefined, {
+          duration: SNACKBAR_DURATION,
+          panelClass: SNACKBAR_ERROR,
         });
-    });
+        this.saveFinished();
+      });
+  }
+
+  private saveFinished(): void {
+    this.saving = false;
+    if (this.saveAgain) {
+      this.saveAgain = false;
+      this.onSaveToServer();
+    }
   }
 
   onGoToIndex(): void {
