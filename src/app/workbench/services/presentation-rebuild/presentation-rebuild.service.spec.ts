@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { PresentationRebuildService } from './presentation-rebuild.service';
-import { DiagramEntry, ServerStorageService } from './server-storage.service';
-import { ImportDomainStoryService } from '../../import/services/import-domain-story.service';
-import { HtmlPresentationService } from '../../export/services/html-presentation.service';
-import { ModelerService } from '../../modeler/services/modeler.service';
-import { TitleService } from '../../title/services/title.service';
+import {
+  DiagramEntry,
+  ServerStorageService,
+} from '../../../tools/server-storage/services/server-storage.service';
+import { ImportDomainStoryService } from '../../../tools/import/services/import-domain-story.service';
+import { HtmlPresentationService } from '../../../tools/export/services/html-presentation.service';
+import { ModelerService } from '../../../tools/modeler/services/modeler.service';
+import { TitleService } from '../../../tools/title/services/title.service';
 
 // Diagrams saved without a presentation (the old server never committed
 // them) get one built in the browser, the same way Save builds it.

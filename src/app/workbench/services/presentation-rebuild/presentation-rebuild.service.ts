@@ -1,10 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { DiagramEntry, ServerStorageService } from './server-storage.service';
-import { ImportDomainStoryService } from '../../import/services/import-domain-story.service';
-import { HtmlPresentationService } from '../../export/services/html-presentation.service';
-import { ModelerService } from '../../modeler/services/modeler.service';
-import { TitleService } from '../../title/services/title.service';
+import {
+  DiagramEntry,
+  ServerStorageService,
+} from '../../../tools/server-storage/services/server-storage.service';
+import { ImportDomainStoryService } from '../../../tools/import/services/import-domain-story.service';
+import { HtmlPresentationService } from '../../../tools/export/services/html-presentation.service';
+import { ModelerService } from '../../../tools/modeler/services/modeler.service';
+import { TitleService } from '../../../tools/title/services/title.service';
 
 export interface RebuildResult {
   rebuilt: number;

@@ -43,7 +43,7 @@ import { ServerStorageService } from '../tools/server-storage/services/server-st
 import { ImportDomainStoryService } from '../tools/import/services/import-domain-story.service';
 import { CurrentDiagramService } from '../tools/server-storage/services/current-diagram.service';
 import { DiagramEntry } from '../tools/server-storage/services/server-storage.service';
-import { PresentationRebuildService } from '../tools/server-storage/services/presentation-rebuild.service';
+import { PresentationRebuildService } from '../workbench/services/presentation-rebuild/presentation-rebuild.service';
 
 import { CommonModule } from '@angular/common';
 import { HeaderComponent } from '../workbench/presentation/header/header/header.component';

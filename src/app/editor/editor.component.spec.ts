@@ -15,7 +15,7 @@ import { CurrentDiagramService } from '../tools/server-storage/services/current-
 import { HeaderComponent } from '../workbench/presentation/header/header/header.component';
 import { SettingsComponent } from '../workbench/presentation/settings/settings.component';
 import { DragDirective } from '../tools/import/directive/dragDrop.directive';
-import { PresentationRebuildService } from '../tools/server-storage/services/presentation-rebuild.service';
+import { PresentationRebuildService } from '../workbench/services/presentation-rebuild/presentation-rebuild.service';
 import { Router } from '@angular/router';
 
 // Opening the editor brings back the last local draft (EGON-38), except
