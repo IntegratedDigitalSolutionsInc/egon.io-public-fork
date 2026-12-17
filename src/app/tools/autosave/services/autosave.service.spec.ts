@@ -120,6 +120,28 @@ describe('AutosaveService', () => {
     });
   });
 
+  describe('saveDraftNow', () => {
+    it('should store the current diagram as the newest draft, keeping maxDrafts', () => {
+      spyOn(TestBed.inject(ExportService), 'createConfigAndDST').and.returnValue(
+        structuredClone(testConfigAndDst),
+      );
+      modelerServiceSpy.getStory.and.returnValue([{ id: 'actor1' }] as never);
+      storageServiceSpy.get
+        .withArgs(DRAFTS_KEY)
+        .and.returnValue([createDraft('Mon Jan 01 2001 00:00:00')]);
+
+      service.saveDraftNow();
+
+      expect(storageServiceSpy.set).toHaveBeenCalledWith(
+        DRAFTS_KEY,
+        jasmine.any(Array),
+      );
+      const saved = storageServiceSpy.set.calls.mostRecent().args[1] as Draft[];
+      expect(saved.length).toBe(1);
+      expect(saved[0].configAndDST).toEqual(testConfigAndDst);
+    });
+  });
+
   function createDraft(date: string): Draft {
     return {
       description: 'desc',
