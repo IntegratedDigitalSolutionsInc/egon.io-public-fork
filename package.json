@@ -11,7 +11,11 @@
     "build-prod": "ng build --configuration production",
     "zip": "zip-build dist_build/ dist/ --template '%NAME%-%VERSION%.%EXT%'",
     "archlint": "node ./node_modules/ts-archlint/dist/index.js ./src/app",
-    "dev": "concurrently -n frontend,backend -c green,blue \"npm start\" \"cd server && npm run dev\""
+    "dev": "concurrently -n frontend,api -c green,blue \"npm start\" \"npm run api:dev\"",
+    "api:dev": "node -e \"require('fs').mkdirSync('dist_build/egon',{recursive:true})\" && wrangler pages dev dist_build/egon --port 8788 --compatibility-date=2026-10-30",
+    "preview:local": "ng build && wrangler pages dev dist_build/egon --port 8788 --compatibility-date=2026-10-30",
+    "api:test": "node --test api/test/*.test.ts",
+    "api:typecheck": "tsc -p functions && tsc -p api/test"
   },
   "private": true,
   "dependencies": {
@@ -33,6 +37,7 @@
     "dot": "^1.1.3",
     "ids": "^1.0.5",
     "inherits-browser": "^0.1.0",
+    "jose": "6.3.1",
     "material-icons": "^1.13.14",
     "min-dash": "^4.2.3",
     "ngx-color-picker": "^20.1.1",
@@ -45,6 +50,7 @@
     "@angular/build": "^20.3.11",
     "@angular/cli": "^20.3.16",
     "@angular/compiler-cli": "^20.3.13",
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@types/jasmine": "^5.1.13",
     "@types/node": "^24.10.1",
     "concurrently": "^9.2.1",
@@ -60,6 +66,7 @@
     "ts-archlint": "^0.23.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
+    "wrangler": "^4.175.0",
     "zip-build": "^1.8.0"
   }
 }

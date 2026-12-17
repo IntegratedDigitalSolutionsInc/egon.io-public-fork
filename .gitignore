@@ -53,3 +53,9 @@ Thumbs.db
 
 .sw?
 *.sw?
+
+# Cloudflare local dev: secrets and local state. Never commit these (the repo is public).
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
