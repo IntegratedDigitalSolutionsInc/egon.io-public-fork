@@ -1,0 +1,84 @@
+# Deploys the site (pages and API) to Cloudflare Pages on every push to the
+# live branch. Runs only after a merge, never on pull_request, so the
+# Cloudflare token is only ever available to reviewed code. Copied from
+# polaris-program.
+name: Deploy
+
+on:
+  push:
+    branches: [add-server-storage] # the live branch; see infra/main.tf
+
+permissions:
+  contents: read
+  actions: read # to see whether infra.yml is applying this same commit
+
+# If two merges land close together, finish deploys one at a time, in order.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    # The Cloudflare secrets live in the "prod" environment, which only the
+    # live branch may use. Without this line the job can't see them.
+    environment: prod
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v6
+
+      - name: Install Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages (exact versions from package-lock.json)
+        run: npm ci
+
+      # Same gate as the PR check: never deploy something that fails it.
+      - name: API tests and type checks
+        run: npm run api:test && npm run scripts:test && npm run api:typecheck
+
+      # A merge that touches infra/ also starts infra.yml, at the same moment.
+      # The code may need what that apply sets, so wait for it to finish, and
+      # don't deploy if it failed. No Infra run for this commit: nothing to
+      # wait for.
+      - name: Wait for this commit's Infra apply, if there is one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          for _ in $(seq 120); do   # up to 20 minutes
+            runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow infra.yml --commit "$SHA" --event push --json status,conclusion,url)
+            if [ "$(jq length <<<"$runs")" = 0 ]; then
+              echo "No Infra run for this commit."; exit 0
+            fi
+            if [ "$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")" = 0 ]; then
+              if [ "$(jq '[.[] | select(.conclusion != "success")] | length' <<<"$runs")" = 0 ]; then
+                echo "Infra applied."; exit 0
+              fi
+              echo "::error::This commit's Infra apply didn't succeed, so not deploying: $(jq -r '.[0].url' <<<"$runs")"
+              exit 1
+            fi
+            echo "Waiting for Infra: $(jq -r '.[0].url' <<<"$runs")"
+            sleep 10
+          done
+          echo "::error::Infra still running after 20 minutes; not deploying."
+          exit 1
+
+      # A deployment keeps the Pages settings it was made with; without the
+      # API's (infra/pages.tf and the App's key) every save fails. Stop instead.
+      - name: Check the Pages project has the API's settings
+        run: node scripts/pages-settings.ts production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      # wrangler reads these two environment variables by name instead of
+      # needing `wrangler login`. --branch=add-server-storage marks it as the
+      # production deploy. It uploads the pages and builds functions/.
+      - name: Deploy to Cloudflare Pages
+        run: npm run deploy -- --branch=add-server-storage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

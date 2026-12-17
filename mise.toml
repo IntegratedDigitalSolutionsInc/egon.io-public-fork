@@ -1,0 +1,23 @@
+[tools]
+# The same Node as the old CI (.github/actions/setup_environment).
+node = "24"
+# The Cloudflare setup in infra/. CI reads this version from here too.
+opentofu = "1.13.9"
+
+# Run egon's OpenTofu (infra/) locally. Credentials come from infra/.env
+# (copy infra/.env.example). CI runs the same commands.
+[tasks."infra:init"]
+description = "Set up infra/ (state backend and Cloudflare provider)"
+run = "infra/tofu.sh init -input=false"
+
+[tasks."infra:plan"]
+description = "Show what applying infra/ would change on Cloudflare"
+run = "infra/tofu.sh plan -input=false"
+
+[tasks."infra:apply"]
+description = "Apply infra/ to Cloudflare (CI does this on merge; locally only for testing)"
+run = "infra/tofu.sh apply -input=false"
+
+[tasks."infra:fmt"]
+description = "Format infra/'s .tf files"
+run = "infra/tofu.sh fmt"

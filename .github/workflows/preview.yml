@@ -1,0 +1,117 @@
+# Deploys a preview of every PR that passes the check, at
+# https://pr-<number>.ids-egon.pages.dev, and says so in a comment on the
+# PR. Copied from polaris-program.
+#
+# Why two workflows: the PR's own run (check.yml) builds the site with no
+# secrets. This one starts when that finishes and runs the default branch's
+# copy of this file, so it may use the Cloudflare token, but it never runs
+# anything from the PR: it deploys the PR's built pages with the live
+# branch's API (functions/, api/).
+#
+# Previews get only the Access settings (infra/pages.tf), never the GitHub
+# App's, so they can't touch the real diagrams: their diagram API answers
+# 500 "not configured". They show the pages, not saving and loading.
+#
+# GitHub runs workflow_run workflows only from the DEFAULT branch's copy,
+# and the job must be on a branch the prod environment allows. Both hold
+# once add-server-storage is the repo's default branch (today it is main,
+# the upstream mirror); see infra/README.md "Before the first apply".
+name: Preview
+
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read # to download the site the check built
+  pull-requests: write # to comment the preview's address
+
+concurrency:
+  group: preview-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # Only PRs from branches of this repo: a fork's PR never gets a preview,
+    # so outside code never reaches a job with a Cloudflare token.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    # The Cloudflare secrets live in "prod", which only the live branch may use.
+    environment: prod
+    timeout-minutes: 10
+    steps:
+      - name: Get the live branch's code (for the API)
+        uses: actions/checkout@v6
+        with:
+          ref: add-server-storage
+
+      - name: Install Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages (exact versions from package-lock.json)
+        run: npm ci
+
+      - name: Get the site the PR's check built
+        uses: actions/download-artifact@v5
+        with:
+          name: site
+          path: dist_build/egon
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Only plain pages may come from the PR. These files would let it run
+      # its own code on Cloudflare or change routing, so they are removed.
+      - name: Keep only plain pages
+        run: |
+          find dist_build/egon \( -name '_worker.js' -o -name '_routes.json' -o -name '_headers' -o -name '_redirects' -o -name 'functions' \) -prune -exec rm -rf {} +
+          test -f dist_build/egon/index.html
+
+      - name: Find the PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number=$(gh api "repos/${{ github.repository }}/commits/$HEAD/pulls" --jq '.[0].number')
+          test -n "$number"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # A deployment keeps the Pages settings it was made with; without the
+      # Access settings (infra/pages.tf) every API call answers 500. Stop instead.
+      - name: Check the Pages project has the API's settings
+        run: node scripts/pages-settings.ts preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Deploy the preview to Cloudflare Pages
+        run: npx wrangler pages deploy dist_build/egon --project-name=ids-egon --branch="pr-${{ steps.pr.outputs.number }}" --commit-hash="${{ github.event.workflow_run.head_sha }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # One comment per PR, updated on every push, so the thread stays short.
+      - name: Comment the preview's address on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          marker='<!-- egon-preview -->'
+          body="$marker
+          **Preview of this PR:** https://pr-$NUMBER.ids-egon.pages.dev (commit ${SHA:0:7})
+
+          Behind the same IDS sign-in as the site. Previews can't save or load diagrams: they have no access to the diagrams repo."
+          id=$(gh api "repos/${{ github.repository }}/issues/$NUMBER/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues/$NUMBER/comments" -f body="$body" > /dev/null
+          fi

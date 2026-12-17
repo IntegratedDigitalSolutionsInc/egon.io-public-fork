@@ -1,0 +1,175 @@
+# Egon's Cloudflare setup (infra/), in OpenTofu. Copied from polaris-program.
+#
+# On a PR that touches it: format and validate checks, then a plan, posted
+# as a comment on the PR. The reviewer judges the change from that plan.
+# On merge to add-server-storage, the live branch (or by hand: Actions →
+# Infra → Run workflow): apply.
+#
+# Credentials:
+# - AWS (the state, in ids-terraform-state under egon/): OIDC
+#   roles from polaris-iam. egon-ci-plan trusts this repo's
+#   pull_request runs and can only read state and take the lock;
+#   egon-ci-apply trusts only the prod environment.
+# - Cloudflare: CLOUDFLARE_INFRA_READ_TOKEN (repo secret, read only) to
+#   plan, CLOUDFLARE_INFRA_TOKEN (prod environment, edit) to apply.
+# - TOFU_STATE_PASSPHRASE (repo secret): decrypts the state.
+# The role ARNs are repo variables (AWS_PLAN_ROLE_ARN, AWS_APPLY_ROLE_ARN),
+# not written here: the repo is public. The two third-party actions that
+# get these credentials are pinned to a commit, so a moved tag can't
+# change what runs.
+# Everything in this workflow's logs, and the plan comment, is public too.
+# OpenTofu hides values marked sensitive; nothing else here is secret.
+# A PR's plan runs the PR's code with the read-only credentials, so anyone
+# who can push a branch here can see them: only the team can, and fork PRs
+# get no secrets (the repo is public).
+# TODO(Jens): the egon-ci-* roles, the egon/* grant on the bucket and the
+# secrets above don't exist yet.
+name: Infra
+
+on:
+  pull_request:
+    paths: ["infra/**", "mise.toml", ".github/workflows/infra.yml"]
+  push:
+    branches: [add-server-storage]
+    paths: ["infra/**", "mise.toml", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to sign in to AWS with OIDC
+
+# Applies run one at a time, in order, and are never cancelled halfway.
+# Each PR's plans have their own queue (a newer push replaces a waiting
+# plan), so a PR can never push an apply out of the queue.
+concurrency:
+  group: infra-${{ github.event.pull_request.number || 'apply' }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+defaults:
+  run:
+    working-directory: infra
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write # to comment the plan
+    env:
+      # Every tofu command needs it, init included: it sets up the state's
+      # encryption.
+      TF_VAR_state_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v6
+
+      - name: Install OpenTofu (the version in mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: opentofu
+
+      - name: Sign in to AWS (state, read only)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check formatting
+        run: tofu fmt -check -diff
+
+      - name: Init
+        run: tofu init
+
+      - name: Validate
+        run: tofu validate
+
+      - name: Plan
+        id: plan
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFRA_READ_TOKEN }}
+        # -lock=false: the plan role may take the lock, but a plan that
+        # waits behind an apply only to show a stale result helps no one.
+        run: |
+          set +e
+          tofu plan -lock=false -no-color -detailed-exitcode > plan.txt 2>&1
+          code=$?
+          set -e
+          cat plan.txt
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          # 0 = no changes, 2 = changes; anything else is a failure.
+          [ "$code" -eq 0 ] || [ "$code" -eq 2 ]
+
+      # One comment per PR, updated on every push, so the thread stays short.
+      - name: Comment the plan on the PR
+        if: always() && steps.plan.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          CODE: ${{ steps.plan.outputs.exitcode }}
+        run: |
+          marker='<!-- infra-plan -->'
+          case "$CODE" in
+            0) summary="No changes to Cloudflare." ;;
+            2) summary="**Merging this changes Cloudflare.** Check the plan below." ;;
+            *) summary="**The plan failed.** See the log below." ;;
+          esac
+          # Keep the comment under GitHub's 65,536-character limit.
+          plan=$(grep -vE '^(.*Refreshing state|.*Reading\.\.\.|.*Read complete)' plan.txt | tail -c 60000)
+          body="$marker
+          ### OpenTofu plan (commit ${SHA:0:7})
+
+          $summary
+
+          <details><summary>Plan</summary>
+
+          \`\`\`
+          $plan
+          \`\`\`
+          </details>"
+          id=$(gh api "repos/${{ github.repository }}/issues/$NUMBER/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/${{ github.repository }}/issues/$NUMBER/comments" -f body="$body" > /dev/null
+          fi
+
+  apply:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    # Only add-server-storage may use prod, and egon-ci-apply trusts only
+    # this environment's OIDC subject.
+    environment: prod
+    env:
+      TF_VAR_state_passphrase: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v6
+
+      - name: Install OpenTofu (the version in mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: opentofu
+
+      - name: Sign in to AWS (state, read and write)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init
+        run: tofu init
+
+      # Plans afresh from the live branch rather than applying the PR's plan: that was
+      # made with lesser credentials and may be out of date.
+      - name: Apply
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_INFRA_TOKEN }}
+        run: tofu apply -auto-approve -lock-timeout=5m

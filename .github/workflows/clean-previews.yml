@@ -1,0 +1,53 @@
+# Deletes the Cloudflare Pages previews (pr-<number>.ids-egon.pages.dev,
+# deployed by preview.yml) of PRs that are no longer open: every preview
+# deployment except those of open PRs (scripts/previews.ts).
+#
+# Runs every night, and by hand: Actions → Clean previews → Run workflow.
+# polaris-program also runs it when a PR closes (pull_request_target); egon
+# leaves that out: the repo is public, and its rule is no
+# pull_request_target. So a closed PR's preview can stay up until the next
+# night.
+
+name: Clean previews
+
+on:
+  schedule:
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read # to list the open PRs
+
+# One at a time; each run looks at everything afresh, so a waiting run
+# replaced by a newer one loses nothing.
+concurrency:
+  group: clean-previews
+  cancel-in-progress: false
+
+jobs:
+  clean:
+    runs-on: ubuntu-24.04
+    environment: prod
+    timeout-minutes: 10
+    steps:
+      - name: Get the default branch's code
+        uses: actions/checkout@v6
+
+      # The script needs nothing but Node: no npm ci, so no packages run
+      # with the Cloudflare token.
+      - name: Install Node 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Delete previews of PRs that aren't open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          # If GitHub can't say which PRs are open, stop here rather than
+          # delete open PRs' previews.
+          open=$(gh pr list --repo "${{ github.repository }}" --state open --limit 1000 --json number --jq '.[].number')
+          node scripts/run-clean-previews.ts "$open"
