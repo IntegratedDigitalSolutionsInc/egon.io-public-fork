@@ -1,0 +1,76 @@
+import { TestBed } from '@angular/core/testing';
+import { MockComponent, MockDirective, MockProviders } from 'ng-mocks';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { EditorComponent } from './editor.component';
+import { SettingsService } from '../workbench/services/settings/settings.service';
+import { TitleService } from '../tools/title/services/title.service';
+import { ExportService } from '../tools/export/services/export.service';
+import { ReplayService } from '../tools/replay/services/replay.service';
+import { AutosaveService } from '../tools/autosave/services/autosave.service';
+import { ModelerService } from '../tools/modeler/services/modeler.service';
+import { DirtyFlagService } from '../domain/services/dirty-flag.service';
+import { ServerStorageService } from '../tools/server-storage/services/server-storage.service';
+import { ImportDomainStoryService } from '../tools/import/services/import-domain-story.service';
+import { CurrentDiagramService } from '../tools/server-storage/services/current-diagram.service';
+import { HeaderComponent } from '../workbench/presentation/header/header/header.component';
+import { SettingsComponent } from '../workbench/presentation/settings/settings.component';
+import { DragDirective } from '../tools/import/directive/dragDrop.directive';
+
+// Opening the editor brings back the last local draft (EGON-38), except
+// when the index page sent the user here to start a new diagram.
+describe('EditorComponent', () => {
+  let autosaveService: jasmine.SpyObj<AutosaveService>;
+
+  beforeEach(async () => {
+    autosaveService = jasmine.createSpyObj('autosaveService', [
+      'loadLatestDraft',
+    ]);
+    await TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        MockProviders(
+          SettingsService,
+          TitleService,
+          ExportService,
+          ReplayService,
+          ModelerService,
+          DirtyFlagService,
+          ServerStorageService,
+          ImportDomainStoryService,
+          CurrentDiagramService,
+          MatSnackBar,
+        ),
+        { provide: AutosaveService, useValue: autosaveService },
+      ],
+    })
+      .overrideComponent(EditorComponent, {
+        remove: {
+          imports: [HeaderComponent, SettingsComponent, DragDirective],
+        },
+        add: {
+          imports: [
+            MockComponent(HeaderComponent),
+            MockComponent(SettingsComponent),
+            MockDirective(DragDirective),
+          ],
+        },
+      })
+      .compileComponents();
+  });
+
+  // The index page passes { newDiagram: true } in the navigation state.
+  afterEach(() => history.replaceState(null, ''));
+
+  it('loads the latest draft when the editor opens', () => {
+    const fixture = TestBed.createComponent(EditorComponent);
+    fixture.detectChanges();
+    expect(autosaveService.loadLatestDraft).toHaveBeenCalled();
+  });
+
+  it('does not load a draft when starting a new diagram', () => {
+    history.replaceState({ newDiagram: true }, '');
+    const fixture = TestBed.createComponent(EditorComponent);
+    fixture.detectChanges();
+    expect(autosaveService.loadLatestDraft).not.toHaveBeenCalled();
+  });
+});

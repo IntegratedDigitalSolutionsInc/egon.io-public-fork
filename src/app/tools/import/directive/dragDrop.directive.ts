@@ -35,7 +35,9 @@ export class DragDirective {
 
     if (evt.dataTransfer?.files[0]) {
       this.importDomainStoryService.openImportConfirmDialog(() =>
-        this.importDomainStoryService.performDropImport(evt.dataTransfer!.files[0]),
+        this.importDomainStoryService.performDropImport(
+          evt.dataTransfer!.files[0],
+        ),
       );
     } else {
       this.snackbar.open('Nothing to import', undefined, {

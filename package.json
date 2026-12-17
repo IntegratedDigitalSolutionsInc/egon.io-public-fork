@@ -14,8 +14,10 @@
     "dev": "concurrently -n frontend,api -c green,blue \"npm start\" \"npm run api:dev\"",
     "api:dev": "node -e \"require('fs').mkdirSync('dist_build/egon',{recursive:true})\" && wrangler pages dev dist_build/egon --port 8788 --compatibility-date=2026-10-30",
     "preview:local": "ng build && wrangler pages dev dist_build/egon --port 8788 --compatibility-date=2026-10-30",
+    "deploy": "npm run build-prod && wrangler pages deploy dist_build/egon --project-name=ids-egon",
     "api:test": "node --test api/test/*.test.ts",
-    "api:typecheck": "tsc -p functions && tsc -p api/test"
+    "api:typecheck": "tsc -p functions && tsc -p api/test && tsc -p scripts",
+    "scripts:test": "node --test scripts/*.test.ts"
   },
   "private": true,
   "dependencies": {

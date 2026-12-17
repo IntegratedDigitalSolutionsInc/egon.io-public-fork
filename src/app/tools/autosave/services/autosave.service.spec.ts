@@ -122,9 +122,10 @@ describe('AutosaveService', () => {
 
   describe('saveDraftNow', () => {
     it('should store the current diagram as the newest draft, keeping maxDrafts', () => {
-      spyOn(TestBed.inject(ExportService), 'createConfigAndDST').and.returnValue(
-        structuredClone(testConfigAndDst),
-      );
+      spyOn(
+        TestBed.inject(ExportService),
+        'createConfigAndDST',
+      ).and.returnValue(structuredClone(testConfigAndDst));
       modelerServiceSpy.getStory.and.returnValue([{ id: 'actor1' }] as never);
       storageServiceSpy.get
         .withArgs(DRAFTS_KEY)

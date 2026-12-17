@@ -56,7 +56,8 @@ export class IndexComponent implements OnInit {
     this.serverStorageService.listDiagrams().subscribe({
       next: (diagrams) => {
         this.diagrams = diagrams.sort(
-          (a, b) => new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime(),
+          (a, b) =>
+            new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime(),
         );
         this.loading = false;
       },
@@ -73,7 +74,10 @@ export class IndexComponent implements OnInit {
   }
 
   viewPresentation(entry: DiagramEntry): void {
-    window.open(this.serverStorageService.getPresentationUrl(entry.id), '_blank');
+    window.open(
+      this.serverStorageService.getPresentationUrl(entry.id),
+      '_blank',
+    );
   }
 
   newDiagram(): void {

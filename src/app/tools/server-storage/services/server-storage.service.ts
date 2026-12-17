@@ -78,7 +78,9 @@ export class ServerStorageService {
     return this.http.patch<void>(`${this.apiUrl}/diagrams/${id}/unarchive`, {});
   }
 
-  openLoadDialog(onLoad: (payload: { content: unknown; name: string }) => void): void {
+  openLoadDialog(
+    onLoad: (payload: { content: unknown; name: string }) => void,
+  ): void {
     const config = new MatDialogConfig();
     config.disableClose = false;
     config.autoFocus = true;
