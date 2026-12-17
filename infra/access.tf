@@ -41,10 +41,17 @@ resource "cloudflare_zero_trust_access_application" "egon" {
   # How long a sign-in lasts before Access asks again: 30 days, the most
   # Access allows, as in polaris-program. An expiry mid-edit is handled by
   # the app (PLRS-61), but this makes it rare.
-  session_duration           = "720h"
-  app_launcher_visible       = true
-  enable_binding_cookie      = false
-  http_only_cookie_attribute = false
+  session_duration      = "720h"
+  app_launcher_visible  = true
+  enable_binding_cookie = false
+  # Page scripts can't read the sign-in cookie, so code on a PR preview
+  # (same app, same token audience) can't take a visitor's token to the live
+  # API. Nothing in the app reads it: the API gets the token in a header.
+  http_only_cookie_attribute = true
+  # Sent when following a link here, but not with a POST from another site
+  # (pr-<n>.ids-egon.pages.dev counts as another site: pages.dev is a public
+  # suffix). The API also takes only JSON writes (api/handler.ts).
+  same_site_cookie_attribute = "lax"
   options_preflight_bypass   = false
 }
 

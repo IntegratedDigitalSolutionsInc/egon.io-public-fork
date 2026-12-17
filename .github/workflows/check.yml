@@ -2,8 +2,8 @@
 # scripts' tests, type checks, formatting, archlint and a production build.
 # The PR's built site is kept for preview.yml.
 #
-# No secrets here: this runs the PR's own code. (ci.yml is upstream's
-# workflow for WPS/egon.io; it only runs on main, which mirrors upstream.)
+# No secrets here: this runs the PR's own code. It replaces upstream's
+# ci.yml, whose deploy job pushed builds to WPS/egon.io-website.
 name: Check
 
 on:

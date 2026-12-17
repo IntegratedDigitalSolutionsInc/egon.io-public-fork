@@ -99,7 +99,14 @@ lives in `prod`, which only `main` can use. Fork PRs get no
 secrets at all. Actions logs and plan comments are public, like the repo.
 
 The first apply creates the Pages project and the Access app. Then set the
-App's key and merge anything (or re-run Deploy) to deploy the site.
+Apps' keys and merge anything (or re-run Deploy) to deploy the site.
+
+Then check once that an apply leaves the keys alone: make a harmless change
+here (a comment in `pages.tf`'s settings is not enough; e.g. bump
+`compatibility_date`), let it apply, and run `npx wrangler pages secret list
+--project-name=ids-egon --env production` (and `--env preview`). Both should
+still list `GITHUB_APP_PRIVATE_KEY`. `ignore_changes` is meant to keep them,
+but polaris-program has no secret set this way, so it hasn't been tried.
 
 ## Running it locally
 

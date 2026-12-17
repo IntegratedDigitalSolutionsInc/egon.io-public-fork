@@ -72,15 +72,21 @@ jobs:
           find dist_build/egon \( -name '_worker.js' -o -name '_routes.json' -o -name '_headers' -o -name '_redirects' -o -name 'functions' \) -prune -exec rm -rf {} +
           test -f dist_build/egon/index.html
 
+      # The PR whose own branch was built. Not "PRs containing this commit":
+      # with stacked PRs a commit is in several, and the first may be another
+      # PR. Exactly one, or stop (never a pr-null preview).
       - name: Find the PR
         id: pr
         env:
-          GH_TOKEN: ${{ github.token }}
+          PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
           HEAD: ${{ github.event.workflow_run.head_sha }}
         run: |
-          number=$(gh api "repos/${{ github.repository }}/commits/$HEAD/pulls" --jq '.[0].number')
-          test -n "$number"
-          echo "number=$number" >> "$GITHUB_OUTPUT"
+          numbers=$(jq -r --arg head "$HEAD" '[.[] | select(.head.sha == $head) | .number] | unique | .[]' <<< "$PRS")
+          if [ "$(wc -w <<< "$numbers")" -ne 1 ]; then
+            echo "Expected one open PR for $HEAD, found: ${numbers:-none}" >&2
+            exit 1
+          fi
+          echo "number=$numbers" >> "$GITHUB_OUTPUT"
 
       # A deployment keeps the Pages settings it was made with; without the
       # Access and preview App settings (infra/pages.tf) and the preview App's
