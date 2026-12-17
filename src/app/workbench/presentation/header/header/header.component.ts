@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { TitleService } from '../../../../tools/title/services/title.service';
 import { ReplayService } from '../../../../tools/replay/services/replay.service';
@@ -9,6 +10,16 @@ import { DialogService } from '../../../../domain/services/dialog.service';
 import { ExportService } from '../../../../tools/export/services/export.service';
 import { LabelDictionaryService } from '../../../../tools/label-dictionary/services/label-dictionary.service';
 import { ModelerService } from 'src/app/tools/modeler/services/modeler.service';
+import { ServerStorageService } from '../../../../tools/server-storage/services/server-storage.service';
+import { CurrentDiagramService } from '../../../../tools/server-storage/services/current-diagram.service';
+import { HtmlPresentationService } from '../../../../tools/export/services/html-presentation.service';
+import { AutosaveService } from '../../../../tools/autosave/services/autosave.service';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import {
+  SNACKBAR_DURATION,
+  SNACKBAR_ERROR,
+  SNACKBAR_SUCCESS,
+} from '../../../../domain/entities/constants';
 
 import { CommonModule } from '@angular/common';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -37,6 +48,12 @@ export class HeaderComponent {
   private readonly dialogService = inject(DialogService);
   private readonly exportService = inject(ExportService);
   private readonly labelDictionaryService = inject(LabelDictionaryService);
+  private readonly serverStorageService = inject(ServerStorageService);
+  private readonly currentDiagramService = inject(CurrentDiagramService);
+  private readonly htmlPresentationService = inject(HtmlPresentationService);
+  private readonly autosaveService = inject(AutosaveService);
+  private readonly router = inject(Router);
+  private readonly snackbar = inject(MatSnackBar);
 
   readonly title$ = this.titleService.title$;
   readonly description$ = this.titleService.description$;
@@ -67,25 +84,20 @@ export class HeaderComponent {
   }
 
   createNewDomainStory(): void {
-    if (this.dirtyFlagService.dirty) {
-      this.importService.openUnsavedChangesReminderDialog(() => {
-        this.titleService.reset();
-        this.modelerService.reset();
-      });
-    } else {
+    const doNew = () => {
+      this.currentDiagramService.clearCurrentDiagram();
       this.titleService.reset();
       this.modelerService.reset();
+    };
+    if (this.dirtyFlagService.dirty) {
+      this.importService.openUnsavedChangesReminderDialog(doNew);
+    } else {
+      doNew();
     }
   }
 
   onImport(): void {
-    if (this.dirtyFlagService.dirty) {
-      this.importService.openUnsavedChangesReminderDialog(() =>
-        this.importService.performImport(),
-      );
-    } else {
-      this.importService.performImport();
-    }
+    this.importService.openImportConfirmDialog(() => this.importService.performImport());
   }
 
   startReplay(): void {
@@ -117,7 +129,7 @@ export class HeaderComponent {
   }
 
   openImportFromUrlDialog(): void {
-    this.importService.openImportFromUrlDialog(this.dirtyFlagService.dirty);
+    this.importService.openImportFromUrlDialog();
   }
 
   get hasDomainStory() {
@@ -130,5 +142,63 @@ export class HeaderComponent {
 
   get isReplayable() {
     return this.replayService.isReplayable();
+  }
+
+  onSaveToServer(): void {
+    // Keep a local copy first, so a failed save never loses work (PLRS-61).
+    this.autosaveService.saveDraftNow();
+    const configAndDST = this.exportService.getConfigAndDSTForExport();
+    const name = this.titleService.getTitle();
+    const diagramId = this.currentDiagramService.currentDiagramId ?? undefined;
+    const modeler = this.modelerService.getModeler();
+
+    this.htmlPresentationService.generateHtmlString(modeler).then((html) => {
+      this.serverStorageService
+        .saveDiagram(name, configAndDST, { diagramId, html })
+        .subscribe({
+          next: ({ id }) => {
+            this.currentDiagramService.setCurrentDiagram(id, name);
+            this.modelerService.setClean();
+            this.snackbar.open('Saved to server', undefined, {
+              duration: SNACKBAR_DURATION,
+              panelClass: SNACKBAR_SUCCESS,
+            });
+          },
+          error: () => {
+            this.snackbar.open('Could not save to server', undefined, {
+              duration: SNACKBAR_DURATION,
+              panelClass: SNACKBAR_ERROR,
+            });
+          },
+        });
+    });
+  }
+
+  onGoToIndex(): void {
+    const navigate = () => {
+      this.currentDiagramService.clearCurrentDiagram();
+      this.router.navigate(['/']);
+    };
+    if (this.dirtyFlagService.dirty) {
+      this.importService.openUnsavedChangesReminderDialog(navigate);
+    } else {
+      navigate();
+    }
+  }
+
+  openServerLoadDialog(): void {
+    const doLoad = (): void => {
+      this.serverStorageService.openLoadDialog(({ content, name }) => {
+        const json = JSON.stringify(content);
+        const blob = new Blob([json], { type: 'application/json' });
+        this.importService.import(blob, `${name}_2000-01-01.egn`);
+      });
+    };
+
+    if (this.dirtyFlagService.dirty) {
+      this.importService.openUnsavedChangesReminderDialog(doLoad);
+    } else {
+      doLoad();
+    }
   }
 }

@@ -1,0 +1,43 @@
+<h2 mat-dialog-title>Version history: {{ diagramName }}</h2>
+
+<mat-dialog-content>
+  @if (!diagramId) {
+    <p>No diagram is currently open from the server.</p>
+    <p>Go to the index page to open a diagram first.</p>
+  } @else if (loading) {
+    <div class="center">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else if (error) {
+    <p class="error-text">Could not load version history.</p>
+    <button mat-button (click)="loadVersions()">Retry</button>
+  } @else if (versions.length === 0) {
+    <p>No versions found for this diagram.</p>
+  } @else {
+    <mat-list>
+      @for (version of versions; track version.hash) {
+        <mat-list-item>
+          <div class="version-row">
+            <div class="version-info">
+              <span class="version-date">{{ version.date | date: 'yyyy-MM-dd HH:mm' }}</span>
+            </div>
+            <div class="version-actions">
+              <button
+                mat-button
+                color="primary"
+                [disabled]="loadingVersion"
+                (click)="loadVersion(version)"
+              >
+                Restore
+              </button>
+            </div>
+          </div>
+        </mat-list-item>
+      }
+    </mat-list>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="close()">Close</button>
+</mat-dialog-actions>

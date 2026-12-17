@@ -1,0 +1,23 @@
+{
+  "name": "egon-server",
+  "version": "1.0.0",
+  "description": "Backend server for egon.io diagram storage",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "dev": "PORT=3100 ts-node src/server.ts",
+    "test": "node --require ts-node/register/transpile-only --test test/*.test.ts"
+  },
+  "dependencies": {
+    "fastify": "^5.3.3",
+    "simple-git": "^3.35.2",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "@types/uuid": "^10.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.3"
+  }
+}

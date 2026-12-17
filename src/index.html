@@ -3,11 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <title>egon.io</title>
-    <base href="" />
+    <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta charset="utf-8" />
     <meta http-equiv="content-type" content="text/html; charset=utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <script>
+      // Sign-in popup (see SessionRenewalService): once the user has signed
+      // in again and lands back here, close the popup so the editor that
+      // opened it can retry. Runs before Angular starts.
+      if (
+        window.opener &&
+        new URLSearchParams(location.search).has("session-renewed")
+      ) {
+        window.close();
+      }
+    </script>
 
     <link
       id="iconsCss"

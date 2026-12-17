@@ -5,6 +5,7 @@
 export const environment = {
   production: false,
   version: '3.1.1-dev',
+  serverStorageApiUrl: '/api',
 };
 
 /*
