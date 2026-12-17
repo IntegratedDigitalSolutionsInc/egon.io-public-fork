@@ -14,7 +14,12 @@ import {
 } from './store.ts';
 
 const GITHUB_API = 'https://api.github.com';
-const MAX_ATTEMPTS = 3;
+// Each lost race means someone else's commit landed, so with N people
+// saving at once the last needs N tries. 8 covers a busy moment for a small
+// team. Between tries, a random wait of up to RETRY_STEP_MS × (lost races)
+// spreads the losers out, so they don't collide again at once.
+const MAX_ATTEMPTS = 8;
+const RETRY_STEP_MS = 250;
 
 export interface GitHubStoreConfig {
   /** owner/name */
@@ -23,7 +28,12 @@ export interface GitHubStoreConfig {
   /** An installation token (github-app.ts). */
   token: () => Promise<string>;
   fetch?: typeof fetch;
+  /** Waits between retries; tests pass one that doesn't sleep. */
+  wait?: (ms: number) => Promise<void>;
 }
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export class GitHubStoreError extends Error {
   readonly status: number;
@@ -78,6 +88,12 @@ export class GitHubStore implements DiagramStore {
   async commit(build: BuildChange, author: Author): Promise<void> {
     const branch = encodeURIComponent(this.config.branch);
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      if (attempt > 1) {
+        const lost = attempt - 1;
+        await (this.config.wait ?? sleep)(
+          Math.floor(Math.random() * RETRY_STEP_MS * lost),
+        );
+      }
       const ref = await this.json<{ object: { sha: string } }>(
         'GET',
         `/git/ref/heads/${branch}`,

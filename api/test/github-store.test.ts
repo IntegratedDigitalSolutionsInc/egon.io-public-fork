@@ -13,8 +13,12 @@ function setup(files: Record<string, string> = { 'index.json': '[]' }) {
     branch: gh.branch,
     token: async () => 'test-installation-token',
     fetch: gh.fetch,
+    wait: async (ms) => {
+      waits.push(ms);
+    },
   });
-  return { gh, store };
+  const waits: number[] = [];
+  return { gh, store, waits };
 }
 
 const addToIndex =
@@ -159,7 +163,10 @@ describe('committing', () => {
     assert.equal(gh.commits.get(gh.head)!.message, 'Save ours');
   });
 
-  test('gives up with a ConflictError after 3 lost races', async () => {
+  // Five people saving at the same moment: only one wins each round, so
+  // the last one needs five tries. Found on a real repo, where 3 tries lost
+  // two of five saves.
+  test('gives up with a ConflictError only after 8 lost races', async () => {
     const { gh, store } = setup();
     let attempts = 0;
     gh.beforeRefUpdate = () => {
@@ -167,7 +174,27 @@ describe('committing', () => {
       return true;
     };
     await assert.rejects(store.commit(addToIndex('x'), AUTHOR), ConflictError);
-    assert.equal(attempts, 3);
+    assert.equal(attempts, 8);
+  });
+
+  // Losers that retry at the same instant collide again. Each retry waits a
+  // random time, up to a limit that grows with every lost race.
+  test('waits a random, growing time before each retry', async () => {
+    const { gh, store, waits } = setup();
+    let lost = 0;
+    gh.beforeRefUpdate = () => ++lost <= 3; // lose three races, then win
+    await store.commit(addToIndex('x'), AUTHOR);
+
+    assert.equal(waits.length, 3); // before tries 2, 3 and 4; never before the first
+    waits.forEach((ms, i) => {
+      assert.ok(ms >= 0 && ms < 250 * (i + 1), `wait ${i + 1} was ${ms} ms`);
+    });
+  });
+
+  test('a first-time success never waits', async () => {
+    const { store, waits } = setup();
+    await store.commit(addToIndex('x'), AUTHOR);
+    assert.deepEqual(waits, []);
   });
 
   test('other GitHub errors are thrown without the token in the message', async () => {
