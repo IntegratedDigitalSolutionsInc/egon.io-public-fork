@@ -5,7 +5,7 @@ import { GitHubStore } from '../github-store.ts';
 import { MemoryStore } from '../memory-store.ts';
 
 const ACCESS = {
-  ACCESS_TEAM_DOMAIN: 'https://ids.cloudflareaccess.com',
+  ACCESS_TEAM_DOMAIN: 'https://example.cloudflareaccess.com',
   ACCESS_AUD: 'aud',
 };
 const GITHUB = {

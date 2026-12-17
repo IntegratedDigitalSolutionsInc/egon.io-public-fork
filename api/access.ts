@@ -6,7 +6,7 @@ import { jwtVerify, type CryptoKey, type JWTVerifyGetKey } from 'jose';
 import type { Author } from './store.ts';
 
 export interface AccessCheck {
-  /** Our Zero Trust team domain, e.g. https://ids.cloudflareaccess.com: it signs the tokens. */
+  /** Our Zero Trust team domain, e.g. https://<team>.cloudflareaccess.com: it signs the tokens. */
   issuer: string;
   /** The egon Access app's AUD tag: proves the token was issued for this app. */
   audience: string;
@@ -44,7 +44,7 @@ export async function verifyAccess(
   return { name: name?.trim() || nameFromEmail(email), email };
 }
 
-/** "jens.thomsen@x.com" -> "Jens Thomsen". */
+/** "pat.lee@example.com" -> "Pat Lee". */
 export function nameFromEmail(email: string): string {
   const local = email.split('@')[0] ?? email;
   const words = local.split(/[._-]+/).filter(Boolean);

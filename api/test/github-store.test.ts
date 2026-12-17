@@ -4,7 +4,7 @@ import { GitHubStore } from '../github-store.ts';
 import { ConflictError, type BuildChange } from '../store.ts';
 import { FakeGitHub } from './fake-github.ts';
 
-const AUTHOR = { name: 'Jens Thomsen', email: 'jens@integrated-digital.com' };
+const AUTHOR = { name: 'Test User', email: 'test.user@example.com' };
 
 function setup(files: Record<string, string> = { 'index.json': '[]' }) {
   const gh = new FakeGitHub(files);

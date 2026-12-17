@@ -5,7 +5,7 @@ import { handleApi, type ApiDeps } from '../handler.ts';
 import { MemoryStore } from '../memory-store.ts';
 import { verifyAccess } from '../access.ts';
 
-const ISSUER = 'https://ids.cloudflareaccess.com';
+const ISSUER = 'https://example.cloudflareaccess.com';
 const AUDIENCE = 'egon-test-aud';
 const VALID_ID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 
@@ -66,10 +66,10 @@ before(async () => {
         issuer: ISSUER,
         audience: AUDIENCE,
         keys: pair.publicKey,
-        identityName: async () => 'Jens Thomsen',
+        identityName: async () => 'Test User',
       }),
   };
-  token = await sign({ email: 'jens@integrated-digital.com' });
+  token = await sign({ email: 'test.user@example.com' });
 });
 
 describe('sign-in', () => {
@@ -224,8 +224,8 @@ describe('commits', () => {
     await save({ name: 'Authored', content: { a: 1 } });
     const last = store.commits.at(-1)!;
     assert.deepEqual(last.author, {
-      name: 'Jens Thomsen',
-      email: 'jens@integrated-digital.com',
+      name: 'Test User',
+      email: 'test.user@example.com',
     });
     assert.match(last.message, /^Save "Authored" - \d{4}-\d{2}-\d{2}T/);
   });
