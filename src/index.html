@@ -35,14 +35,14 @@
       <html>
       <head>
         <meta charset="utf-8">
-        <meta name="description" content="{{=it.description}}">
+        <meta name="description" content="{{!it.description}}">
         <meta name="author" content="{{=it.authorname || 'VVC'}}">
 
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-        <title>{{=it.title}}</title>
+        <title>{{!it.title}}</title>
 
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/reveal.min.css">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.1.0/theme/white.min.css">
@@ -75,9 +75,9 @@
           <section data-transition="slide">
             <!-- .slide: data-state="no-title-footer" -->
 
-            <h1>{{=it.title || 'to be defined'}}</h1>
+            <h1>{{!it.title || 'to be defined'}}</h1>
 
-            {{=it.description}}
+            {{!it.description}}
           </section>
           <!-- hier kommt dann die eigentliche Präsentation -->
           {{~it.sentences :value:index }}
