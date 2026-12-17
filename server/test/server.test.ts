@@ -134,6 +134,36 @@ describe('save input', () => {
   }
 });
 
+describe('saves at the same time', () => {
+  test('each get their own git commit', async () => {
+    const git = (await import('simple-git')).default(dataDir);
+    const before = (await git.log()).total;
+    const names = Array.from({ length: 8 }, (_, i) => `Parallel ${i}`);
+    const responses = await Promise.all(
+      names.map((name) =>
+        server.inject({
+          method: 'POST',
+          url: '/api/diagrams',
+          payload: { name, content: { name } },
+        }),
+      ),
+    );
+    assert.deepEqual(
+      responses.map((r) => r.statusCode),
+      names.map(() => 201),
+    );
+    const log = await git.log();
+    assert.equal(log.total - before, names.length);
+    const messages = log.all.slice(0, names.length).map((c) => c.message);
+    for (const name of names) {
+      assert.ok(
+        messages.some((m) => m.startsWith(`Save "${name}"`)),
+        `no commit for ${name}`,
+      );
+    }
+  });
+});
+
 describe('normal use still works', () => {
   test('save, list, load, list versions and load a version', async () => {
     const saved = await server.inject({

@@ -111,7 +111,23 @@ export async function initGit(dataDir: string): Promise<SimpleGit> {
   return git;
 }
 
-async function commitAndPush(
+// git can't run two commits at once in one repo: overlapping saves were
+// folded into a single commit under the first save's name and author.
+// Every commit waits here for the previous one to finish.
+let gitQueue: Promise<unknown> = Promise.resolve();
+
+function commitAndPush(
+  ...args: Parameters<typeof commitAndPushNow>
+): Promise<void> {
+  const run = gitQueue.then(
+    () => commitAndPushNow(...args),
+    () => commitAndPushNow(...args),
+  );
+  gitQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function commitAndPushNow(
   git: SimpleGit,
   filename: string | string[],
   message: string,
